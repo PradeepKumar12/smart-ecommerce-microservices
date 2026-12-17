@@ -1,0 +1,34 @@
+server:
+  port: ${INVENTORY_SERVICE_PORT:8083}
+spring:
+  application:
+    name: inventory-service
+  datasource:
+    url: ${INVENTORY_DB_URL:jdbc:mysql://localhost:3306/inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${INVENTORY_DB_USERNAME:root}
+    password: ${INVENTORY_DB_PASSWORD:change-me}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: inventory-service
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+inventory:
+  low-stock-threshold: ${INVENTORY_LOW_STOCK_THRESHOLD:5}
+outbox:
+  publish-delay-ms: ${OUTBOX_PUBLISH_DELAY_MS:1000}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

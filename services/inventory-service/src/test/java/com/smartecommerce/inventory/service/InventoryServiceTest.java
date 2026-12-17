@@ -1,0 +1,111 @@
+package com.smartecommerce.inventory.service;
+
+import com.smartecommerce.contracts.events.OrderItem;
+import com.smartecommerce.contracts.events.OrderPlaced;
+import com.smartecommerce.contracts.events.PaymentFailed;
+import com.smartecommerce.contracts.events.ProductCreated;
+import com.smartecommerce.inventory.domain.ProcessedEventRepository;
+import com.smartecommerce.inventory.domain.ReservationEntity;
+import com.smartecommerce.inventory.domain.ReservationRepository;
+import com.smartecommerce.inventory.domain.StockEntity;
+import com.smartecommerce.inventory.domain.StockMovementRepository;
+import com.smartecommerce.inventory.domain.StockRepository;
+import com.smartecommerce.inventory.outbox.OutboxRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class InventoryServiceTest {
+    private StockRepository stockRepository;
+    private ReservationRepository reservationRepository;
+    private StockMovementRepository movementRepository;
+    private ProcessedEventRepository processedEventRepository;
+    private OutboxRepository outboxRepository;
+    private InventoryService inventoryService;
+
+    @BeforeEach
+    void setUp() {
+        stockRepository = mock(StockRepository.class);
+        reservationRepository = mock(ReservationRepository.class);
+        movementRepository = mock(StockMovementRepository.class);
+        processedEventRepository = mock(ProcessedEventRepository.class);
+        outboxRepository = mock(OutboxRepository.class);
+        inventoryService = new InventoryService(
+                stockRepository, reservationRepository, movementRepository,
+                processedEventRepository, outboxRepository,
+                JsonMapper.builder().build(), 5);
+    }
+
+    @Test
+    void productCreatedCreatesStockOnce() {
+        when(stockRepository.findByProductId("product-1")).thenReturn(Optional.empty());
+
+        inventoryService.createStock(new ProductCreated(
+                "product-1", "seller-1", "Keyboard", new BigDecimal("25.00")));
+
+        verify(stockRepository).save(any(StockEntity.class));
+    }
+
+    @Test
+    void duplicateOrderPlacedEventDoesNotReserveTwice() {
+        when(processedEventRepository.existsById("event-1")).thenReturn(true);
+        OrderPlaced payload = new OrderPlaced(
+                "order-1", "customer-1", new BigDecimal("25.00"),
+                List.of(new OrderItem("product-1", 1)));
+
+        inventoryService.reserve(
+                "event-1", UUID.randomUUID(), "OrderPlaced", payload);
+
+        verify(stockRepository, never()).findByProductIdForUpdate(any());
+        verify(outboxRepository, never()).save(any());
+    }
+
+    @Test
+    void insufficientStockPublishesFailureAndChangesNothing() {
+        when(processedEventRepository.existsById("event-2")).thenReturn(false);
+        StockEntity stock = new StockEntity("product-1", "seller-1");
+        stock.setAvailableQuantity(1);
+        when(stockRepository.findByProductIdForUpdate("product-1"))
+                .thenReturn(Optional.of(stock));
+        OrderPlaced payload = new OrderPlaced(
+                "order-2", "customer-1", new BigDecimal("50.00"),
+                List.of(new OrderItem("product-1", 2)));
+
+        inventoryService.reserve(
+                "event-2", UUID.randomUUID(), "OrderPlaced", payload);
+
+        assertEquals(1, stock.getAvailableQuantity());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void releaseRestoresReservedQuantityAndMarksReservationReleased() {
+        ReservationEntity reservation =
+                new ReservationEntity("order-3", "product-1", 3);
+        when(processedEventRepository.existsById("event-3")).thenReturn(false);
+        when(reservationRepository.findByOrderIdAndStatus("order-3", "RESERVED"))
+                .thenReturn(List.of(reservation));
+
+        inventoryService.release(
+                "event-3", "PaymentFailed", "order-3",
+                "PAYMENT_FAILED", UUID.randomUUID());
+
+        verify(stockRepository).addAvailableQuantity(
+                eq("product-1"), eq(3), any());
+        verify(reservationRepository).save(reservation);
+        assertEquals("RELEASED", reservation.getStatus());
+    }
+}

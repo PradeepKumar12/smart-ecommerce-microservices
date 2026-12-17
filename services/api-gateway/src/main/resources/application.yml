@@ -4,6 +4,7 @@ server:
 gateway:
   auth-service-url: ${AUTH_SERVICE_URL:http://localhost:8081}
   product-service-url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+  inventory-service-url: ${INVENTORY_SERVICE_URL:http://localhost:8083}
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
 jwt:
@@ -31,6 +32,10 @@ spring:
               uri: ${gateway.product-service-url}
               predicates:
                 - Path=/api/admin/products/**
+            - id: inventory
+              uri: ${gateway.inventory-service-url}
+              predicates:
+                - Path=/api/seller/stock/**,/api/seller/stock,/api/admin/stock/**,/api/admin/stock
 
 management:
   endpoints:

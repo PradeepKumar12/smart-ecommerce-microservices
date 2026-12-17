@@ -30,3 +30,11 @@
 - Public sorting is whitelisted and paginated search never exposes disabled products.
 - Product prices use `BigDecimal` and `DECIMAL(19,2)`.
 - The product service publishes `ProductCreated` through its own outbox.
+
+## Phase 5
+
+- Pessimistic stock locks serialize competing reservations for the last units.
+- A reservation is all-or-nothing for an order; a failed item produces no partial stock change.
+- `processed_events` prevents duplicate Kafka events from reserving or releasing stock twice.
+- Stock adjustments and movement history are recorded by the inventory service only.
+- Low-stock thresholds are configuration values and are not stored per seller.

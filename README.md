@@ -61,3 +61,12 @@ inventory remains outside this service. Product creation publishes
 `ProductCreated` through a transactional outbox.
 
 Start here: [START-HERE.md](START-HERE.md)
+
+## Phase 5: Inventory Service
+
+The inventory service owns the `inventory_db` schema and product stock outside
+the product service. Sellers can set, view and find low stock for their own
+products; admins can view all stock. `ProductCreated` creates an initial zero
+stock record, `OrderPlaced` reserves stock atomically, and cancellation or
+payment failure releases reservations. Stock changes use pessimistic locking,
+reservation rows, movement history, processed-event records and an outbox.

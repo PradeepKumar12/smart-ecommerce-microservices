@@ -76,3 +76,19 @@ Seller identity and role come only from trusted gateway headers.
 - `GET /api/admin/products`
 - `PATCH /api/admin/products/{id}/disable`
 - `DELETE /api/admin/products/{id}`
+
+## Inventory API
+
+### Seller Stock APIs
+
+- `PUT /api/seller/stock/{productId}` sets available quantity
+- `GET /api/seller/stock/{productId}` views one owned product
+- `GET /api/seller/stock` lists all owned stock
+- `GET /api/seller/stock/low` lists owned stock at or below the configured threshold
+
+### Admin Stock API
+
+- `GET /api/admin/stock` lists every stock record
+
+All inventory APIs use trusted `X-User-Id` and `X-User-Role` gateway headers.
+Negative quantities are rejected and another seller's stock is forbidden.
