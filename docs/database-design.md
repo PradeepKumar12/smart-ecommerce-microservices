@@ -22,3 +22,16 @@ The product service owns the `product_db` schema.
 
 Name and price columns have indexes for search. Stock is intentionally not
 stored in this service.
+
+## Inventory Service
+
+The inventory service owns the `inventory_db` schema.
+
+- `stock`: product and seller ownership, non-negative available quantity and optimistic version
+- `reservation`: all reservations for an order and product; status is `RESERVED` or `RELEASED`
+- `stock_movement`: adjustments, reservations and releases
+- `processed_events`: idempotent Kafka event consumption
+- `outbox_events`: transactional `StockReserved`, `StockReservationFailed` and `StockReleased` publication
+
+Reservation updates use pessimistic locking and keep an order's stock changes
+atomic. The service never joins or reads product, auth or order service tables.

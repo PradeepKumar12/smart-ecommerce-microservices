@@ -11,3 +11,7 @@
 9. How does stripping forwarded identity headers prevent identity spoofing?
 10. Why should a public product API hide disabled products?
 11. Why is seller ownership represented by a header only after gateway validation?
+12. How does pessimistic locking prevent overselling under concurrent orders?
+13. Why should a multi-item order reservation be committed atomically?
+14. How does a processed-event table make Kafka consumption idempotent?
+15. What is the difference between an available quantity and a reservation?

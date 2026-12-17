@@ -29,6 +29,15 @@ Product creation writes `ProductCreated` into `outbox_events` in the same
 transaction as the product row. The publisher sends the versioned envelope to
 `ecommerce.products`; inventory-service will consume it in a later phase.
 
+## Phase 5 Implementation
+
+The inventory service consumes `ProductCreated`, `OrderPlaced`, `OrderCancelled`
+and `PaymentFailed`. Duplicate events are ignored using `processed_events`.
+Stock reservations are locked and committed atomically. Stock result events are
+written to the inventory outbox and published to `ecommerce.inventory`.
+`OrderPlaced` now includes an additive `items` array containing `productId` and
+`quantity`.
+
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
 | UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |
@@ -36,7 +45,7 @@ transaction as the product row. The publisher sends the versioned envelope to
 | StockReserved | 1 | ecommerce.inventory | inventory-service | order-service, payment-service | orderId, productId, quantity |
 | StockReservationFailed | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, requestedQuantity, reason |
 | StockReleased | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, quantity, reason |
-| OrderPlaced | 1 | ecommerce.orders | order-service | inventory-service, payment-service | orderId, customerId, totalAmount |
+| OrderPlaced | 1 | ecommerce.orders | order-service | inventory-service, payment-service | orderId, customerId, totalAmount, items |
 | OrderConfirmed | 1 | ecommerce.orders | order-service | notification-service | orderId, customerId |
 | OrderCancelled | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, reason |
 | PaymentSucceeded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount |
