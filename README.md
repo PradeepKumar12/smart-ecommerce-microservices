@@ -37,6 +37,14 @@ mvn -pl services/api-gateway spring-boot:run
 
 Health endpoint: `GET http://localhost:8080/actuator/health`
 
+## Phase 3: Auth-User and Gateway
+
+The auth-user service provides customer and seller registration, login, and
+`GET /api/auth/me`. Passwords use BCrypt, JWTs use an environment-provided
+secret, and registered users publish `UserRegistered` events through an outbox.
+The API Gateway validates JWTs, strips spoofed trusted headers, adds correlation
+IDs, and routes `/api/auth/**`.
+
 ## Phase 2: Shared Contracts
 
 The `libs/common-contracts` module contains plain Java 21 records for the

@@ -16,6 +16,13 @@ Every event is published inside `EventEnvelope<T>`:
 All events use JSON and use `BigDecimal` for monetary values. Additive fields
 must be tolerated by consumers.
 
+## Phase 3 Implementation
+
+Customer and seller registration write `UserRegistered` into `outbox_events`
+inside the same database transaction as the user record. A scheduled publisher
+publishes the JSON envelope to `ecommerce.users` and marks the outbox record
+as `PUBLISHED` after successful delivery.
+
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
 | UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |

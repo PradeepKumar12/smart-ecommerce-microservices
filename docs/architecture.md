@@ -8,3 +8,5 @@ repository and infrastructure only.
 - MySQL: one database per service in later phases
 - Kafka: choreography messaging with KRaft mode
 - Shared contracts: plain Java 21 event, error, role and topic contracts
+- Auth-User service: MySQL, Flyway, JWT, BCrypt and registration outbox
+- API Gateway: Spring Cloud Gateway WebFlux, JWT validation and correlation IDs
