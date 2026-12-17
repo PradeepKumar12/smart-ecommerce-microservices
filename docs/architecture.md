@@ -7,3 +7,4 @@ repository and infrastructure only.
 - Common Contracts: shared event and DTO contracts in a later phase
 - MySQL: one database per service in later phases
 - Kafka: choreography messaging with KRaft mode
+- Shared contracts: plain Java 21 event, error, role and topic contracts
