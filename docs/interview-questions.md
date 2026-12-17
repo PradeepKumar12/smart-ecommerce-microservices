@@ -1,0 +1,13 @@
+# Interview Questions
+
+1. Why does a microservices repository use database-per-service boundaries?
+2. What is the role of a Maven parent POM?
+3. Why would a gateway expose health while protecting business endpoints?
+4. Why does Kafka KRaft mode remove the ZooKeeper dependency?
+5. Why should event envelopes contain correlation and event identifiers?
+6. How can producers and consumers tolerate additive event changes?
+7. Why validate JWT signature and expiration at the gateway and in the auth service?
+8. Why is a transactional outbox important for registration events?
+9. How does stripping forwarded identity headers prevent identity spoofing?
+10. Why should a public product API hide disabled products?
+11. Why is seller ownership represented by a header only after gateway validation?
