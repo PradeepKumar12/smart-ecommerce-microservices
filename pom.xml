@@ -23,6 +23,7 @@
         <module>libs/common-contracts</module>
         <module>services/api-gateway</module>
         <module>services/auth-user-service</module>
+        <module>services/product-service</module>
     </modules>
 
     <properties>

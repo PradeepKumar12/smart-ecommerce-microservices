@@ -52,4 +52,12 @@ versioned event envelope, domain event payloads, common error responses, role
 constants, and Kafka topic constants. Money is represented by `BigDecimal`.
 It has no Spring web dependencies.
 
+## Phase 4: Product Service
+
+The product service owns products and their MySQL schema. It supports public
+search and detail APIs, trusted-header seller CRUD, seller listing, and admin
+listing, disable and delete operations. Product prices use `BigDecimal`;
+inventory remains outside this service. Product creation publishes
+`ProductCreated` through a transactional outbox.
+
 Start here: [START-HERE.md](START-HERE.md)

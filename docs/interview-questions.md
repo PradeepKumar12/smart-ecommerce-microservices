@@ -9,3 +9,5 @@
 7. Why validate JWT signature and expiration at the gateway and in the auth service?
 8. Why is a transactional outbox important for registration events?
 9. How does stripping forwarded identity headers prevent identity spoofing?
+10. Why should a public product API hide disabled products?
+11. Why is seller ownership represented by a header only after gateway validation?

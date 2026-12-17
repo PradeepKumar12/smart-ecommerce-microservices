@@ -23,6 +23,14 @@ spring:
               uri: ${gateway.product-service-url}
               predicates:
                 - Path=/api/products/**
+            - id: seller-products
+              uri: ${gateway.product-service-url}
+              predicates:
+                - Path=/api/seller/products/**
+            - id: admin-products
+              uri: ${gateway.product-service-url}
+              predicates:
+                - Path=/api/admin/products/**
 
 management:
   endpoints:
