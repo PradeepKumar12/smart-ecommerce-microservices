@@ -37,4 +37,11 @@ mvn -pl services/api-gateway spring-boot:run
 
 Health endpoint: `GET http://localhost:8080/actuator/health`
 
+## Phase 2: Shared Contracts
+
+The `libs/common-contracts` module contains plain Java 21 records for the
+versioned event envelope, domain event payloads, common error responses, role
+constants, and Kafka topic constants. Money is represented by `BigDecimal`.
+It has no Spring web dependencies.
+
 Start here: [START-HERE.md](START-HERE.md)
