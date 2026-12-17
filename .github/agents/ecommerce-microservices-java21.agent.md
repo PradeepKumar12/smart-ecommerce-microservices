@@ -1,5 +1,5 @@
 ---
-name: E-Commerce Microservices Developer (Java 21, MySQL, Kafka, Docker, Kubernetes)
+name: E-Commerce Microservices Developer
 description: Build, test and document a free-tools-only multi-vendor e-commerce microservices platform on Java 21, Spring Boot, MySQL, Kafka, Docker and Kubernetes, one phase at a time.
 target: vscode
 ---
