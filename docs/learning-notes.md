@@ -22,3 +22,11 @@
 - BCrypt protects password hashes while login remains generic for wrong credentials.
 - The outbox stores event publication in the same transaction as the user change.
 - Spring Cloud 2025.1.2 is compatible with Spring Boot 4.1.x.
+
+## Phase 4
+
+- Seller ownership is derived only from the gateway's trusted `X-User-*` headers.
+- Cross-seller mutations return 404 rather than revealing another seller's product.
+- Public sorting is whitelisted and paginated search never exposes disabled products.
+- Product prices use `BigDecimal` and `DECIMAL(19,2)`.
+- The product service publishes `ProductCreated` through its own outbox.

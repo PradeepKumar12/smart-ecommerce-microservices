@@ -46,3 +46,33 @@ message.
 
 Requires a valid JWT. The gateway passes `X-User-Id` and `X-User-Role` as
 trusted headers and removes client-supplied copies.
+
+## Product API
+
+### Public Search
+
+`GET /api/products`
+
+Query parameters: `name`, `minPrice`, `maxPrice`, `page`, `size`, `sort`.
+Sort fields are restricted to `name`, `price`, and `createdAt`.
+
+### Public Product Detail
+
+`GET /api/products/{id}`
+
+Disabled or missing products return 404.
+
+### Seller Product APIs
+
+- `POST /api/products`
+- `PUT /api/products/{id}`
+- `DELETE /api/products/{id}`
+- `GET /api/seller/products`
+
+Seller identity and role come only from trusted gateway headers.
+
+### Admin Product APIs
+
+- `GET /api/admin/products`
+- `PATCH /api/admin/products/{id}/disable`
+- `DELETE /api/admin/products/{id}`

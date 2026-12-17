@@ -10,3 +10,4 @@ repository and infrastructure only.
 - Shared contracts: plain Java 21 event, error, role and topic contracts
 - Auth-User service: MySQL, Flyway, JWT, BCrypt and registration outbox
 - API Gateway: Spring Cloud Gateway WebFlux, JWT validation and correlation IDs
+- Product service: MySQL, Flyway, ownership checks and product event outbox

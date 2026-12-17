@@ -15,3 +15,13 @@
 - Transactional `UserRegistered` outbox
 - Gateway JWT validation, trusted-header stripping and correlation IDs
 - Spring Cloud compatibility and MySQL Testcontainers coverage
+
+## Phase 4 Requirements
+
+- Product entity without stock fields
+- Public search, pagination and product detail
+- Seller CRUD and seller-only listing
+- Admin listing, disable and delete
+- Trusted gateway seller identity
+- BigDecimal price and search indexes
+- Transactional ProductCreated outbox

@@ -23,6 +23,12 @@ inside the same database transaction as the user record. A scheduled publisher
 publishes the JSON envelope to `ecommerce.users` and marks the outbox record
 as `PUBLISHED` after successful delivery.
 
+## Phase 4 Implementation
+
+Product creation writes `ProductCreated` into `outbox_events` in the same
+transaction as the product row. The publisher sends the versioned envelope to
+`ecommerce.products`; inventory-service will consume it in a later phase.
+
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
 | UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |
