@@ -1,0 +1,64 @@
+# Free-only CD: build Docker images and publish them to GitHub Container Registry.
+# Nothing is deployed to any cloud.
+name: CD
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  detect:
+    needs: ci
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.f.outputs.images }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: f
+        run: |
+          list=()
+          for f in services/*/Dockerfile; do
+            [ -f "$f" ] && list+=("{\"name\":\"$(basename "$(dirname "$f")")\",\"file\":\"$f\",\"context\":\".\"}")
+          done
+          [ -f frontend/Dockerfile ] && list+=('{"name":"frontend","file":"frontend/Dockerfile","context":"frontend"}')
+          echo "images=[$(IFS=,; echo "${list[*]}")]" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: detect
+    if: needs.detect.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: ${{ fromJSON(needs.detect.outputs.images) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Log in to ghcr.io
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and push
+        env:
+          NAME: ${{ matrix.image.name }}
+          FILE: ${{ matrix.image.file }}
+          CONTEXT: ${{ matrix.image.context }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$NAME"
+          docker build -f "$FILE" -t "$image:$GITHUB_SHA" -t "$image:latest" "$CONTEXT"
+          docker push "$image:$GITHUB_SHA"
+          docker push "$image:latest"

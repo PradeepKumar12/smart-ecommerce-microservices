@@ -1,0 +1,16 @@
+#!/bin/sh
+# Local safety net: stops accidental pushes to master/development.
+# Enable once per clone: git config core.hooksPath .githooks
+# GitHub rulesets are the real enforcement; this hook can be skipped locally.
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in
+    refs/heads/master|refs/heads/development)
+      if [ "$ALLOW_PROTECTED_PUSH" != "yes" ]; then
+        echo "BLOCKED: push/delete on ${remote_ref#refs/heads/} is protected." >&2
+        echo "After approval, run: ALLOW_PROTECTED_PUSH=yes git push ..." >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+exit 0
