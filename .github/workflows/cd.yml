@@ -5,7 +5,6 @@ name: CD
 on:
   push:
     branches: [master]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,7 +24,7 @@ jobs:
     outputs:
       images: ${{ steps.f.outputs.images }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: f
         run: |
           list=()
@@ -37,7 +36,7 @@ jobs:
 
   publish:
     needs: detect
-    if: needs.detect.outputs.images != '[]'
+    if: github.ref == 'refs/heads/master' && needs.detect.outputs.images != '[]'
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -47,7 +46,7 @@ jobs:
       matrix:
         image: ${{ fromJSON(needs.detect.outputs.images) }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Log in to ghcr.io
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
