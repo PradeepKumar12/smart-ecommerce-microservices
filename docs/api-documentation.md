@@ -1,5 +1,14 @@
 # API Documentation
 
+## Frontend integration
+
+The frontend calls these APIs through `VITE_API_BASE_URL`. Customer checkout
+creates a pending order; the order page initiates a simulated payment only when
+requested by the customer. Reservation and order-status updates are
+asynchronous, so the customer may need to refresh and retry. The current
+profile API is read-only. Product prices do not include a currency code; the
+frontend currently displays USD.
+
 ## API Gateway
 
 ### Health

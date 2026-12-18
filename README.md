@@ -2,6 +2,31 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 11: Frontend
+
+The React and TypeScript frontend provides customer shopping and order tracking,
+seller product, inventory and sales screens, and admin monitoring and account
+management. From `frontend`, copy `.env.example` to `.env.local`, configure
+`VITE_API_BASE_URL` as the gateway URL (default `http://localhost:8080`), then run:
+
+```powershell
+npm ci
+npm run dev
+npm run build
+npm run lint
+npm test
+```
+
+Open `http://localhost:5173` and start the gateway and relevant backend
+services. Ensure the frontend origin is included in `CORS_ALLOWED_ORIGINS`.
+The browser stores the JWT in session storage; never put secrets in `VITE_`
+variables. Use HTTPS outside localhost for secure browser APIs and token
+transport. Profile editing is not supported by the current API. Checkout
+creates a pending order; initiate simulated payment on the order page after
+stock reservation. Displayed currency is USD because the API does not provide
+a currency field. Amounts beyond safe browser precision are not displayed as
+currency or editable in the product form. No real payment is made.
+
 ## Phase 10: Seller and Admin APIs
 
 Sellers can view a dashboard, their own order items and sales reports. Admins
