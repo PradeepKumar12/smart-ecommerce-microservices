@@ -3,6 +3,7 @@ package com.smartecommerce.auth.api;
 import com.smartecommerce.auth.user.AccountStatus;
 import com.smartecommerce.auth.user.AdminUserService;
 import java.util.UUID;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api/admin/users")
+@SecurityRequirement(name = "bearerAuth")
 public class AdminUserController {
     private static final Logger log = LoggerFactory.getLogger(AdminUserController.class);
     private final AdminUserService users;

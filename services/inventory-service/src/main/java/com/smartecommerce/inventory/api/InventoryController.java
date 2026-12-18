@@ -2,6 +2,7 @@ package com.smartecommerce.inventory.api;
 
 import com.smartecommerce.inventory.service.InventoryService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -16,6 +17,7 @@ import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api")
+@SecurityRequirement(name = "bearerAuth")
 public class InventoryController {
     private static final Logger log = LoggerFactory.getLogger(InventoryController.class);
     private final InventoryService inventoryService;

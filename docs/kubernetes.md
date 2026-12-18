@@ -7,6 +7,12 @@ automated backup, managed storage, or disaster recovery. All service containers
 use the MySQL root account for this isolated demo. Do not reuse these settings
 for a shared or production cluster.
 
+The generated ConfigMap activates the `dev` Spring profile so service-local
+OpenAPI/Swagger documentation is available inside the cluster. These manifests
+are intentionally not a production profile; production deployments must use
+`prod`, externalize required settings and apply suitable ingress, network,
+database-account, backup and secret-management controls.
+
 ## Prerequisites
 
 - Docker Engine or another supported local container runtime

@@ -8,6 +8,7 @@ import com.smartecommerce.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api")
+@SecurityRequirement(name = "bearerAuth")
 public class PaymentController {
     private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
     public record RefundRequest(@NotBlank @Size(max = 500) String reason) {}

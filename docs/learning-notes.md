@@ -1,5 +1,21 @@
 # Learning Notes
 
+## Phase 17
+
+- A servlet filter can put a validated request correlation ID into MDC for the
+  lifetime of a request; always restore/clear thread-local state in `finally`.
+- Spring Boot structured ECS logging serializes MDC fields and SLF4J key/value
+  pairs, allowing machine-readable production logs without logging credentials
+  or request bodies.
+- Production profiles should override local defaults with required environment
+  placeholders. Swagger UI and OpenAPI endpoints can remain available for
+  development/testing while being disabled in production.
+- Actuator liveness/readiness probes answer different questions from basic
+  metrics; keep management routes internal and do not expose diagnostic detail.
+- A green unit/build suite is not a production-readiness claim when container,
+  database/Kafka integration, dependency audit or deployment checks remain
+  unverified.
+
 ## Phase 16
 
 - Public login throttling belongs at the gateway boundary; when a proxy is

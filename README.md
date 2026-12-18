@@ -2,6 +2,18 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 17: Production Readiness Review
+
+The final review added correlation IDs to servlet-service MDC logs, ECS
+structured logging for the `prod` profile, profile-specific OpenAPI
+documentation with JWT bearer schemes, and Actuator health probes and metrics.
+The `prod` profile requires its database, Kafka, JWT and service-URL settings
+from the environment and disables interactive API documentation. This project
+is **not declared production-ready**: Docker/Kubernetes smoke checks are
+unverified in this environment, and the frontend development-tool audit still
+reports advisories. See the [production readiness checklist](docs/production-readiness.md)
+and [final review](docs/review-report.md).
+
 ## Phase 16: Security, Performance and Code Quality
 
 The gateway now applies per-client login throttling, explicit security headers

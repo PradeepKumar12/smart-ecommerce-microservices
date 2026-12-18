@@ -10,6 +10,7 @@ import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import io.jsonwebtoken.Claims;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.net.InetSocketAddress;
 import org.springframework.http.HttpStatus;
@@ -73,6 +74,32 @@ class SecurityAndCorrelationFilterTest {
         assertNull(forwarded[0].getRequest().getHeaders().getFirst("X-User-Id"));
         assertNull(forwarded[0].getRequest().getHeaders().getFirst("X-User-Role"));
         assertNotNull(forwarded[0].getRequest().getHeaders().getFirst("X-Correlation-Id"));
+    }
+
+    @Test
+    void replacesMalformedCorrelationIdAndReturnsCanonicalId() {
+        MockServerHttpRequest request = MockServerHttpRequest
+                .post("/api/auth/register")
+                .header("X-Correlation-Id", "not-a-uuid")
+                .build();
+        MockServerWebExchange exchange = MockServerWebExchange.from(request);
+        final ServerWebExchange[] forwarded = new ServerWebExchange[1];
+
+        filter.filter(exchange, chainExchange -> {
+            forwarded[0] = chainExchange;
+            return Mono.empty();
+        }).block();
+
+        String correlationId = forwarded[0].getRequest().getHeaders().getFirst("X-Correlation-Id");
+        assertNotNull(correlationId);
+        assertEquals(correlationId, exchange.getResponse().getHeaders().getFirst("X-Correlation-Id"));
+        assertEquals(correlationId, UUID.fromString(correlationId).toString());
+    }
+
+    @Test
+    void exposesOpenApiUiAndDocumentRoutesWithoutAuthentication() {
+        assertEquals(true, filter.isPublic("/v3/api-docs", HttpMethod.GET));
+        assertEquals(true, filter.isPublic("/swagger-ui/index.html", HttpMethod.GET));
     }
 
     @Test

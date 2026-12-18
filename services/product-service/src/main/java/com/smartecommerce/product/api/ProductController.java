@@ -4,6 +4,7 @@ import com.smartecommerce.contracts.RoleConstants;
 import com.smartecommerce.product.service.ForbiddenException;
 import com.smartecommerce.product.service.ProductService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -53,6 +54,7 @@ public class ProductController {
     }
 
     @PostMapping("/products")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<ProductResponse> create(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,
@@ -63,6 +65,7 @@ public class ProductController {
     }
 
     @PutMapping("/products/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ProductResponse update(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,
@@ -76,6 +79,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/products/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Void> delete(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,
@@ -89,6 +93,7 @@ public class ProductController {
     }
 
     @GetMapping("/seller/products")
+    @SecurityRequirement(name = "bearerAuth")
     public PageResponse<ProductResponse> listOwn(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,
@@ -103,6 +108,7 @@ public class ProductController {
     }
 
     @GetMapping("/admin/products")
+    @SecurityRequirement(name = "bearerAuth")
     public PageResponse<ProductResponse> listAll(
             @RequestHeader("X-User-Role") String role,
             @RequestParam(defaultValue = "0") int page,
@@ -116,6 +122,7 @@ public class ProductController {
     }
 
     @PatchMapping("/admin/products/{id}/disable")
+    @SecurityRequirement(name = "bearerAuth")
     public ProductResponse disable(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,
@@ -127,6 +134,7 @@ public class ProductController {
     }
 
     @DeleteMapping("/admin/products/{id}")
+    @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<Void> adminDelete(
             @RequestHeader("X-User-Id") String sellerId,
             @RequestHeader("X-User-Role") String role,

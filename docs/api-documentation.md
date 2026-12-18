@@ -24,6 +24,32 @@ frontend currently displays USD.
 
 Returns HTTP 200 with a status of `UP` when the gateway process is healthy.
 
+### OpenAPI and Actuator
+
+Each service includes a Springdoc OpenAPI 3 specification and Swagger UI. The
+dependencies are pinned to [springdoc `3.1.1`](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.1.1),
+which targets the Spring Boot 4.1 line. Start a service with the `dev` or `test`
+profile to enable its docs:
+
+- OpenAPI JSON: `GET /v3/api-docs`
+- Swagger UI: `GET /swagger-ui/index.html`
+- Actuator health: `GET /actuator/health`
+- Readiness/liveness: `GET /actuator/health/readiness` and
+  `GET /actuator/health/liveness`
+- Basic metrics: `GET /actuator/metrics`
+
+The services declare an HTTP bearer JWT scheme as `bearerAuth`; protected API
+operations are marked accordingly. Public registration, login and product-read
+operations remain unmarked. In `prod`, OpenAPI JSON and Swagger UI are disabled.
+Service ports are not published by the local Compose stack; use a local module
+run or an internal port-forward to view service documentation. The gateway's
+OpenAPI spec describes gateway-owned endpoints; the business APIs are
+documented by their owning services.
+
+The service management endpoints are intended for internal operations, not
+public exposure. Do not route `/actuator/metrics` or service ports through a
+public ingress.
+
 ## Shared Error Response
 
 Services use `CommonErrorResponse` for JSON error responses:
