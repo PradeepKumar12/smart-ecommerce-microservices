@@ -19,6 +19,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import org.springframework.web.reactive.function.client.WebClientException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.concurrent.TimeoutException;
@@ -30,6 +32,7 @@ import java.util.UUID;
 
 @Component
 public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
+    private static final Logger log = LoggerFactory.getLogger(SecurityAndCorrelationFilter.class);
 
     private final JwtValidator jwtValidator;
     private final JsonMapper jsonMapper;
@@ -52,13 +55,10 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
         String path = exchange.getRequest().getURI().getPath();
         HttpMethod method = exchange.getRequest().getMethod();
 
-        String correlationId = exchange.getRequest()
-                .getHeaders()
-                .getFirst("X-Correlation-Id");
-        if (correlationId == null || correlationId.isBlank()) {
-            correlationId = UUID.randomUUID().toString();
-        }
+        String correlationId = canonicalCorrelationId(exchange.getRequest()
+                .getHeaders().getFirst("X-Correlation-Id"));
         final String finalCorrelationId = correlationId;
+        exchange.getResponse().getHeaders().set("X-Correlation-Id", finalCorrelationId);
 
         if ("/api/auth/login".equals(path) && HttpMethod.POST.equals(method)) {
             String clientKey = clientAddress(exchange);
@@ -128,6 +128,10 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
         if (path.startsWith("/actuator/health")) {
             return true;
         }
+        if (path.startsWith("/v3/api-docs/") || path.startsWith("/swagger-ui/")
+                || path.equals("/v3/api-docs") || path.equals("/swagger-ui.html")) {
+            return true;
+        }
         if (path.equals("/api/auth/register")
                 || path.equals("/api/auth/register/seller")
                 || path.equals("/api/auth/login")) {
@@ -168,6 +172,11 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                              HttpStatus status,
                              String error,
                              String message) {
+        log.atWarn()
+                .addKeyValue("correlationId", correlationId)
+                .addKeyValue("status", status.value())
+                .addKeyValue("path", exchange.getRequest().getURI().getPath())
+                .log("Gateway request rejected");
         CommonErrorResponse body = new CommonErrorResponse(
                 Instant.now(),
                 status.value(),
@@ -186,6 +195,20 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 .bufferFactory()
                 .wrap(json.getBytes(StandardCharsets.UTF_8));
         return exchange.getResponse().writeWith(Mono.just(buffer));
+    }
+
+    private static String canonicalCorrelationId(String value) {
+        if (value != null && value.length() == 36) {
+            try {
+                String canonical = UUID.fromString(value).toString();
+                if (canonical.equalsIgnoreCase(value)) {
+                    return canonical;
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Replace malformed IDs before they are forwarded or logged.
+            }
+        }
+        return UUID.randomUUID().toString();
     }
 
     private static void setSecurityHeaders(ServerWebExchange exchange) {

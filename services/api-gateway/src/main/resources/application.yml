@@ -63,8 +63,58 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
   endpoint:
     health:
       probes:
         enabled: true
+      show-details: never
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+gateway:
+  auth-service-url: ${AUTH_SERVICE_URL}
+  product-service-url: ${PRODUCT_SERVICE_URL}
+  inventory-service-url: ${INVENTORY_SERVICE_URL}
+  order-service-url: ${ORDER_SERVICE_URL}
+  payment-service-url: ${PAYMENT_SERVICE_URL}
+  notification-service-url: ${NOTIFICATION_SERVICE_URL}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS}
+jwt:
+  secret: ${JWT_SECRET}
+logging:
+  structured:
+    format:
+      console: ecs

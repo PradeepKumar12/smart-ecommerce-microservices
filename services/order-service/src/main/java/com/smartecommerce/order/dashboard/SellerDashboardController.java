@@ -4,11 +4,13 @@ import com.smartecommerce.contracts.RoleConstants;
 import com.smartecommerce.order.model.OrderModels.Sales;
 import com.smartecommerce.order.service.OrderException;
 import com.smartecommerce.order.service.OrderService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@SecurityRequirement(name = "bearerAuth")
 public class SellerDashboardController {
     public record Dashboard(InventoryDashboardClient.StockPage stock,
                             InventoryDashboardClient.StockPage lowStock, Sales sales) {}

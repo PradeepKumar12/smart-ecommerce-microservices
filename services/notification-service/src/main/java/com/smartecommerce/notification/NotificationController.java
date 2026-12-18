@@ -4,6 +4,7 @@ import com.smartecommerce.contracts.CommonErrorResponse;
 import com.smartecommerce.contracts.RoleConstants;
 import com.smartecommerce.notification.NotificationRepository.Page;
 import jakarta.servlet.http.HttpServletRequest;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.time.Instant;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +20,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestController
 @RequestMapping("/api/admin/notifications")
+@SecurityRequirement(name = "bearerAuth")
 public class NotificationController {
     private final NotificationService service;
 

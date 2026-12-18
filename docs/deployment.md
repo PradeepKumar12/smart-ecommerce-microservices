@@ -23,7 +23,11 @@ From the repository root, copy `.env.example` to `.env` and replace the local
 MySQL password and JWT secret. `JWT_SECRET` must be at least 32 bytes. Keep
 `.env` local; it is ignored by Git. Do not use production credentials here.
 Optional `ADMIN_EMAIL` and `ADMIN_PASSWORD` values configure a local admin
-account.
+account. Compose activates the `dev` Spring profile for Java services, which
+enables service-local OpenAPI documents and Swagger UI. These local manifests
+are not production configuration; production deployments must activate `prod`
+and provide each service's required database, Kafka, JWT and service-URL
+environment values.
 
 PowerShell:
 
@@ -52,6 +56,7 @@ Wait until all application services report `healthy`. Default endpoints:
 | Frontend | `http://localhost:3000` |
 | API gateway | `http://localhost:8080` |
 | Gateway health | `http://localhost:8080/actuator/health` |
+| Gateway OpenAPI (dev profile) | `http://localhost:8080/v3/api-docs` |
 | MySQL | `localhost:3306` |
 | Kafka host listener | `localhost:9092` |
 
