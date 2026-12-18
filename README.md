@@ -2,6 +2,19 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 13: Docker and Compose
+
+Dockerfiles are provided for all seven Java services and the React frontend.
+The Compose stack includes MySQL, Kafka, the gateway and all application
+services. Copy `.env.example` to `.env`, set local-only secrets, then run
+`docker compose up --build -d`. The frontend is served at
+`http://localhost:3000`; the gateway is at `http://localhost:8080`. To verify
+registration, login and product listing through the gateway, run
+`node scripts/smoke-compose.mjs`. See [deployment instructions](docs/deployment.md)
+for health checks, logs, configuration and safe volume handling. Docker image
+builds and runtime smoke testing have not been verified in this environment
+because Docker/Podman are unavailable.
+
 ## Phase 12: Integration Testing
 
 The repository includes real MySQL/Kafka Testcontainers tests and a gateway
@@ -166,12 +179,13 @@ the Common Contracts module placeholder, and local MySQL/Kafka infrastructure.
 mvn clean verify
 ```
 
-## Run Infrastructure
+## Run with Compose
 
-Copy `.env.example` to `.env`, set local-only values, and run:
+Follow [Docker Compose deployment](docs/deployment.md) to configure `.env`,
+build the images and start the full application stack:
 
 ```powershell
-docker compose up -d
+docker compose up --build -d
 docker compose ps
 ```
 
