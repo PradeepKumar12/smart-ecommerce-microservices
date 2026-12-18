@@ -2,6 +2,15 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 15: AWS-Ready Docs and CI/CD
+
+See [AWS deployment guidance](docs/aws-deployment-guide.md) for a cost-aware
+mapping to ECR, ECS/Fargate, RDS MySQL, MSK, ALB, Secrets Manager and CloudWatch.
+The [Terraform examples](deploy/aws/terraform/) are **NOT APPLIED** and no AWS
+resources are created. CI retains the required `ci-success` check; CD only
+publishes images to GHCR on `master` after CI and production-environment
+approval, with no cloud deployment.
+
 ## Phase 13: Docker and Compose
 
 Dockerfiles are provided for all seven Java services and the React frontend.

@@ -22,10 +22,10 @@ jobs:
       frontend: ${{ steps.f.outputs.frontend }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Fail if an .env file is committed
+      - name: Fail if a local environment or secret file is committed
         run: |
-          if git ls-files | grep -E '(^|/)\.env(\..+)?$' | grep -vE '\.env\.example$'; then
-            echo "::error::Remove committed .env files"
+          if git ls-files | grep -E '(^|/)(\.env(\..+)?|secrets\.env)$' | grep -vE '(^|/)\.env\.example$'; then
+            echo "::error::Remove committed .env or local secrets.env files"
             exit 1
           fi
       - id: f
