@@ -8,6 +8,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -38,7 +39,8 @@ class ProductCatalogClientTest {
     @Test
     void fetchesExactPriceAndSellerWithTimeout() throws Exception {
         respond(200, product("12345678901234567.89", "ACTIVE", ID));
-        ProductQuote quote = client.getActiveProduct(ID);
+        UUID correlation = UUID.randomUUID();
+        ProductQuote quote = client.getActiveProduct(ID, correlation);
         assertEquals(new BigDecimal("12345678901234567.89"), quote.unitPrice());
         assertEquals("seller-1", quote.sellerId());
         ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
@@ -46,6 +48,8 @@ class ProductCatalogClientTest {
         assertEquals(URI.create("http://localhost:8082/api/products/" + ID),
                 request.getValue().uri());
         assertEquals(Duration.ofSeconds(2), request.getValue().timeout().orElseThrow());
+        assertEquals(correlation.toString(), request.getValue().headers()
+                .firstValue("X-Correlation-Id").orElseThrow());
     }
 
     @Test

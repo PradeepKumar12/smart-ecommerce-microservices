@@ -122,7 +122,8 @@ Allowed transitions are `PENDING -> CONFIRMED -> SHIPPED -> DELIVERED`, with
 `PENDING` or `CONFIRMED` also able to move to `CANCELLED`. A matching full
 `PaymentSucceeded` event confirms a pending order. An admin can also confirm
 an order, but an unpaid order never counts as a sale. Cancellation of a paid
-order removes it from sales; it does not initiate a payment refund.
+order removes it from sales and asynchronously triggers a simulated refund,
+followed by stock release.
 
 Sales expose sold quantity, distinct order count, gross, refunds, and net.
 Daily/monthly buckets are based on the order's UTC creation date, not the
@@ -148,8 +149,8 @@ Same order/key/operation repeats return the original response snapshot. Reusing
 a key for a different operation returns 409. An owner mismatch is concealed
 with 404. Missing reservations and invalid state transitions return 409;
 missing/invalid headers or request fields return 400.
-The Phase 9 failure/release/re-reservation saga is not implemented yet; retries
-do not themselves request a new stock reservation.
+Retries do not themselves request a new stock reservation; after a payment
+failure the saga releases stock and cancels the order.
 
 Simulation is deterministic and local: keys beginning with
 `PAYMENT_SIMULATION_FAIL_KEY_PREFIX` (default `fail-`) fail with reason

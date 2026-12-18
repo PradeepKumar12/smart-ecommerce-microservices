@@ -37,3 +37,21 @@ Expected Output:
 
 One row per product reserved for `order-100`; it may contain no rows if none
 are reserved or all were released.
+
+## Problem 3: Find orders with release intent
+
+```sql
+SELECT order_id, release_requested, outbox_sequence
+FROM inventory_db.inventory_order_state
+WHERE release_requested = TRUE
+ORDER BY order_id;
+```
+
+Explanation:
+
+Shows the inventory service's local release markers and the latest outbox
+sequence allocated to each order.
+
+Expected Output:
+
+Zero or more orders for which inventory release has been requested.

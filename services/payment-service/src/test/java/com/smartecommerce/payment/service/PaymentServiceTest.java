@@ -179,6 +179,27 @@ class PaymentServiceTest {
         when(repository.markProcessed(anyString(), anyString())).thenReturn(true);
         service.orderCancelled(cancellation);
         verify(repository).markOrderCancelled(cancellation.payload());
+        verify(repository).appendOutbox(anyString(), eq(EventTypes.STOCK_RELEASE_REQUESTED),
+                eq(ORDER), anyString());
+    }
+
+    @Test
+    void cancellationRefundsSuccessfulPaymentBeforeRequestingStockRelease() {
+        when(repository.markProcessed(anyString(), anyString())).thenReturn(true, false);
+        when(repository.findPaymentForOrder(ORDER, true))
+                .thenReturn(Optional.of(payment(Status.SUCCESS, "success-1")));
+        EventEnvelope<OrderCancelled> cancellation = new EventEnvelope<>(UUID.randomUUID(),
+                EventTypes.ORDER_CANCELLED, Instant.now(), CORRELATION, 1,
+                new OrderCancelled(ORDER, "CUSTOMER_CANCELLED"));
+        service.orderCancelled(cancellation);
+        service.orderCancelled(cancellation);
+        var order = org.mockito.Mockito.inOrder(repository);
+        order.verify(repository).savePayment(org.mockito.ArgumentMatchers.argThat(
+                payment -> payment.status() == Status.REFUNDED));
+        order.verify(repository).appendOutbox(anyString(), eq(EventTypes.PAYMENT_REFUNDED), eq(ORDER), anyString());
+        order.verify(repository).appendOutbox(anyString(), eq(EventTypes.STOCK_RELEASE_REQUESTED),
+                eq(ORDER), anyString());
+        verify(repository, org.mockito.Mockito.times(1)).savePayment(any());
     }
 
     private Payment payment(Status status, String key) {

@@ -1,5 +1,11 @@
 # Interview Questions
 
+## Phase 9
+
+1. How does an outbox recover when a service crashes after committing its database transaction?
+2. How can an inventory service prevent an out-of-order reservation after a release?
+3. Why must a cancellation and concurrent payment be serialized before issuing a refund?
+
 1. Why does a microservices repository use database-per-service boundaries?
 2. What is the role of a Maven parent POM?
 3. Why would a gateway expose health while protecting business endpoints?

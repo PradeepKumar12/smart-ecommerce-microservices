@@ -55,8 +55,8 @@ class OrderLocalMySqlTest {
         db.update("DELETE FROM cart_items");
         db.update("DELETE FROM carts");
         reset(catalog);
-        when(catalog.getActiveProduct(A)).thenReturn(new ProductQuote(A, "seller-a", "A", new BigDecimal("1.00")));
-        when(catalog.getActiveProduct(B)).thenReturn(new ProductQuote(B, "seller-b", "B", new BigDecimal("2.00")));
+        when(catalog.getActiveProduct(eq(A), any())).thenReturn(new ProductQuote(A, "seller-a", "A", new BigDecimal("1.00")));
+        when(catalog.getActiveProduct(eq(B), any())).thenReturn(new ProductQuote(B, "seller-b", "B", new BigDecimal("2.00")));
     }
 
     @Test

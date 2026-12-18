@@ -31,8 +31,8 @@ transaction as the product row. The publisher sends the versioned envelope to
 
 ## Phase 5 Implementation
 
-The inventory service consumes `ProductCreated`, `OrderPlaced`, `OrderCancelled`
-and `PaymentFailed`. Duplicate events are ignored using `processed_events`.
+The inventory service consumes `ProductCreated`, `OrderPlaced`, `PaymentFailed`
+and `StockReleaseRequested`. Duplicate events are ignored using `processed_events`.
 Stock reservations are locked and committed atomically. Stock result events are
 written to the inventory outbox and published to `ecommerce.inventory`.
 `OrderPlaced` now includes an additive `items` array containing `productId` and
@@ -49,22 +49,21 @@ updates and refund allocations. A success must match the order total; a refund
 must match the recorded payment and fit the remaining balance.
 
 Payment producers key events by order ID and publish success before its
-refunds. Failed event processing retries indefinitely and can block its Kafka
-partition until the underlying issue is corrected. Payment-service outbox
-sequence numbers preserve this order for a given order. Inventory/payment saga
-coordination beyond gating payment on all `StockReserved` events is not
-implemented in this phase.
+refunds. Payment-service outbox sequence numbers preserve this order for a
+given order.
 
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
 | UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |
 | ProductCreated | 1 | ecommerce.products | product-service | inventory-service | productId, sellerId, name, price |
-| StockReserved | 1 | ecommerce.inventory | inventory-service | order-service, payment-service | orderId, productId, quantity |
+| StockReserved | 1 | ecommerce.inventory | inventory-service | payment-service | orderId, productId, quantity |
 | StockReservationFailed | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, requestedQuantity, reason |
-| StockReleased | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, quantity, reason |
+| StockReleased | 1 | ecommerce.inventory | inventory-service | — | orderId, productId, quantity, reason |
+| StockReleaseRequested | 1 | ecommerce.payments | payment-service | inventory-service | orderId, reason |
+| StockReleaseCompleted | 1 | ecommerce.inventory | inventory-service | order-service | orderId, reason |
 | OrderPlaced | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, customerId, totalAmount, items |
 | OrderConfirmed | 1 | ecommerce.orders | order-service | notification-service | orderId, customerId |
-| OrderCancelled | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, reason |
+| OrderCancelled | 1 | ecommerce.orders | order-service | payment-service, notification-service | orderId, reason |
 | PaymentSucceeded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount |
 | PaymentFailed | 1 | ecommerce.payments | payment-service | inventory-service | paymentId, orderId, amount, reason |
 | PaymentRefunded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount, reason |
@@ -87,6 +86,54 @@ event arriving before its recipient projection can therefore reach the DLT:
 restore the missing order projection and replay the original event, preserving
 its event ID. The DLT contains original event data and must be access-controlled;
 provision source and DLT topics and monitor their lag and failures.
+
+## Phase 9 Implementation
+
+```mermaid
+sequenceDiagram
+    participant O as Order
+    participant I as Inventory
+    participant P as Payment
+    O->>I: OrderPlaced
+    alt Stock available
+        I->>P: StockReserved (each item)
+        Note over P: Customer initiates simulated payment
+        alt Payment succeeds
+            P->>O: PaymentSucceeded
+            O->>O: Confirm order
+        else Payment fails
+            P->>I: PaymentFailed
+            I->>O: StockReleaseCompleted
+            O->>P: OrderCancelled
+        end
+    else Stock unavailable
+        I->>O: StockReservationFailed
+        O->>P: OrderCancelled
+    end
+    Note over O,P: Paid cancellation
+    O->>P: OrderCancelled
+    P->>O: PaymentRefunded
+    P->>I: StockReleaseRequested
+    I->>O: StockReleaseCompleted
+```
+
+The order service consumes `StockReservationFailed` and `StockReleaseCompleted`.
+The payment service reacts to cancellation by refunding an existing successful
+payment and then writing `StockReleaseRequested`; inventory no longer releases
+directly on `OrderCancelled`. Payment failure also triggers a release. Inventory
+records release intent under an order lock, so a late `OrderPlaced` cannot
+reserve stock after release. Processed-event markers and state mutations share
+transactions; delivery is at least once.
+
+`saga.timeout.ms` (default 900000), `saga.timeout.poll-ms` (30000), and
+`saga.timeout.enabled` configure pending-order expiry. New orders persist the
+original correlation ID; old orders without one get a new ID at timeout.
+`saga.retry.interval-ms` (5000) and `saga.retry.attempts` (3) configure
+order, payment and inventory consumers. Failed records are sent to
+`<source-topic>.<service>-dlt` (`order-service`, `payment-service`, or
+`inventory-service`); unsuccessful DLT sends are retried rather than acknowledged.
+Operators must provision and monitor the DLTs, fix the cause, and replay using
+the original event ID. The DLT stores original payloads and needs access controls.
 
 ## Phase 7 Implementation
 

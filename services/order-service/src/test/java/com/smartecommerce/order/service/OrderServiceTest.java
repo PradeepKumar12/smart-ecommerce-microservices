@@ -4,6 +4,8 @@ import com.smartecommerce.contracts.EventEnvelope;
 import com.smartecommerce.contracts.EventTypes;
 import com.smartecommerce.contracts.events.PaymentRefunded;
 import com.smartecommerce.contracts.events.PaymentSucceeded;
+import com.smartecommerce.contracts.events.StockReservationFailed;
+import com.smartecommerce.contracts.events.StockReleaseCompleted;
 import com.smartecommerce.order.model.OrderModels.CartItem;
 import com.smartecommerce.order.model.OrderModels.Item;
 import com.smartecommerce.order.model.OrderModels.Order;
@@ -15,6 +17,7 @@ import com.smartecommerce.order.product.ProductQuote;
 import com.smartecommerce.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -42,7 +45,7 @@ class OrderServiceTest {
     @Test
     void checkoutSnapshotsPriceAndWritesOutboxBeforeClearingCart() {
         when(repo.cart("customer")).thenReturn(List.of(new CartItem(PRODUCT, 2)));
-        when(catalog.getActiveProduct(PRODUCT)).thenReturn(new ProductQuote(
+        when(catalog.getActiveProduct(eq(PRODUCT), any())).thenReturn(new ProductQuote(
                 PRODUCT, "seller", "Keyboard", new BigDecimal("19.99")));
         Order order = service.checkout("customer", null);
         assertEquals(Status.PENDING, order.status());
@@ -60,7 +63,7 @@ class OrderServiceTest {
     @Test
     void checkoutStopsWhenProductUnavailableOrCartEmpty() {
         when(repo.cart("customer")).thenReturn(List.of(new CartItem(PRODUCT, 1)));
-        when(catalog.getActiveProduct(PRODUCT)).thenThrow(new ProductLookupException(
+        when(catalog.getActiveProduct(eq(PRODUCT), any())).thenThrow(new ProductLookupException(
                 ProductLookupException.Reason.UNAVAILABLE, "unavailable"));
         assertThrows(ProductLookupException.class, () -> service.checkout("customer", null));
         verify(repo, never()).insertOrder(any());
@@ -126,6 +129,56 @@ class OrderServiceTest {
         var bad = new EventEnvelope<>(UUID.randomUUID(), EventTypes.PAYMENT_SUCCEEDED, Instant.now(),
                 UUID.randomUUID(), 1, new PaymentSucceeded("payment", "order", new BigDecimal("9.00")));
         assertThrows(IllegalArgumentException.class, () -> service.paymentSucceeded(bad));
+    }
+
+    @Test
+    void reservationFailureCancelsPendingOrderOnce() {
+        when(repo.find("order", true)).thenReturn(Optional.of(order(Status.PENDING, false)));
+        when(repo.markEvent(anyString(), anyString())).thenReturn(true, false);
+        var event = new EventEnvelope<>(UUID.randomUUID(), EventTypes.STOCK_RESERVATION_FAILED,
+                Instant.now(), UUID.randomUUID(), 1,
+                new StockReservationFailed("order", PRODUCT, 1, "Insufficient stock"));
+        service.stockReservationFailed(event);
+        service.stockReservationFailed(event);
+        verify(repo, times(1)).status("order", Status.CANCELLED);
+        verify(repo, times(1)).outbox(anyString(), eq("order"), eq(EventTypes.ORDER_CANCELLED),
+                eq("ecommerce.orders"), contains("STOCK_RESERVATION_FAILED"));
+    }
+
+    @Test
+    void reservationFailureDoesNotCancelConfirmedOrder() {
+        when(repo.find("order", true)).thenReturn(Optional.of(order(Status.CONFIRMED, true)));
+        when(repo.markEvent(anyString(), anyString())).thenReturn(true);
+        var event = new EventEnvelope<>(UUID.randomUUID(), EventTypes.STOCK_RESERVATION_FAILED,
+                Instant.now(), UUID.randomUUID(), 1,
+                new StockReservationFailed("order", PRODUCT, 1, "Insufficient stock"));
+        assertThrows(IllegalStateException.class, () -> service.stockReservationFailed(event));
+        verify(repo, never()).status(anyString(), any());
+    }
+
+    @Test
+    void paymentFailureCancelsAfterStockReleaseAndIsIdempotent() {
+        when(repo.find("order", true)).thenReturn(Optional.of(order(Status.PENDING, false)));
+        when(repo.markEvent(anyString(), anyString())).thenReturn(true, false);
+        var event = new EventEnvelope<>(UUID.randomUUID(), EventTypes.STOCK_RELEASE_COMPLETED,
+                Instant.now(), UUID.randomUUID(), 1, new StockReleaseCompleted("order", "PAYMENT_FAILED"));
+        service.stockReleaseCompleted(event);
+        service.stockReleaseCompleted(event);
+        verify(repo, times(1)).status("order", Status.CANCELLED);
+        verify(repo, times(1)).outbox(anyString(), eq("order"), eq(EventTypes.ORDER_CANCELLED),
+                eq("ecommerce.orders"), contains("PAYMENT_FAILED"));
+    }
+
+    @Test
+    void expiredPendingOrdersAreCancelledWithOriginalCorrelation() {
+        UUID correlation = UUID.randomUUID();
+        when(repo.lockExpiredPending(any(), eq(50))).thenReturn(
+                List.of(new OrderRepository.ExpiredOrder("order", correlation.toString())));
+        service.cancelExpired(Duration.ofMinutes(15));
+        verify(repo).status("order", Status.CANCELLED);
+        verify(repo).outbox(anyString(), eq("order"), eq(EventTypes.ORDER_CANCELLED),
+                eq("ecommerce.orders"), contains(correlation.toString()));
+        assertThrows(IllegalArgumentException.class, () -> service.cancelExpired(Duration.ZERO));
     }
 
     @Test

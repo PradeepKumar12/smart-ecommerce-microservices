@@ -7,6 +7,7 @@ import com.smartecommerce.contracts.EventEnvelope;
 import com.smartecommerce.contracts.EventTypes;
 import com.smartecommerce.contracts.events.OrderItem;
 import com.smartecommerce.contracts.events.OrderPlaced;
+import com.smartecommerce.contracts.events.OrderCancelled;
 import com.smartecommerce.contracts.events.StockReserved;
 import com.smartecommerce.payment.model.PaymentModels.PaymentResponse;
 import com.smartecommerce.payment.model.PaymentModels.Status;
@@ -125,6 +126,24 @@ class PaymentMySqlConcurrencyTest {
         assertEquals(PaymentException.Kind.FORBIDDEN, assertThrows(PaymentException.class, () ->
                 service.refund("ROLE_CUSTOMER", payment.paymentId(), "unauthorized",
                         "wrong-role", CORRELATION)).kind());
+    }
+
+    @Test
+    void cancellationRefundsBeforeRequestingStockReleaseAndIsIdempotent() {
+        prepareOrder();
+        PaymentResponse payment = service.initiate(CUSTOMER, "ROLE_CUSTOMER",
+                ORDER, "success-key", CORRELATION);
+        EventEnvelope<OrderCancelled> cancelled = new EventEnvelope<>(UUID.randomUUID(),
+                EventTypes.ORDER_CANCELLED, Instant.now(), CORRELATION, 1,
+                new OrderCancelled(ORDER, "CUSTOMER_CANCELLED"));
+        service.orderCancelled(cancelled);
+        service.orderCancelled(cancelled);
+        assertEquals("REFUNDED", db.queryForObject("SELECT status FROM payments WHERE id=?",
+                String.class, payment.paymentId()));
+        assertEquals(List.of(EventTypes.PAYMENT_SUCCEEDED, EventTypes.PAYMENT_REFUNDED,
+                        EventTypes.STOCK_RELEASE_REQUESTED),
+                db.queryForList("SELECT event_type FROM outbox_events WHERE aggregate_id=? ORDER BY aggregate_sequence",
+                        String.class, ORDER));
     }
 
     private PaymentResponse payAfterLatch(CountDownLatch start) throws InterruptedException {

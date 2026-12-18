@@ -19,11 +19,13 @@ public class OutboxEntity {
     @Column(nullable = false) private int attempts;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
     @Column(name = "published_at") private Instant publishedAt;
+    @Column(name = "aggregate_id", length = 36) private String aggregateId;
+    @Column(name = "aggregate_sequence") private Long aggregateSequence;
 
     protected OutboxEntity() {}
 
     public OutboxEntity(String id, String eventId, String eventType,
-                        String topic, String payload) {
+                        String topic, String payload, String aggregateId, long aggregateSequence) {
         this.id = id;
         this.eventId = eventId;
         this.eventType = eventType;
@@ -32,9 +34,12 @@ public class OutboxEntity {
         this.status = "PENDING";
         this.attempts = 0;
         this.createdAt = Instant.now();
+        this.aggregateId = aggregateId;
+        this.aggregateSequence = aggregateSequence;
     }
 
     public String getTopic() { return topic; }
+    public String getAggregateId() { return aggregateId; }
     public String getPayload() { return payload; }
     public String getStatus() { return status; }
     public int getAttempts() { return attempts; }

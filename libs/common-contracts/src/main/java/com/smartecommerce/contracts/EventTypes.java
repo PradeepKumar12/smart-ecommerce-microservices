@@ -7,6 +7,8 @@ public final class EventTypes {
     public static final String STOCK_RESERVED = "StockReserved";
     public static final String STOCK_RESERVATION_FAILED = "StockReservationFailed";
     public static final String STOCK_RELEASED = "StockReleased";
+    public static final String STOCK_RELEASE_REQUESTED = "StockReleaseRequested";
+    public static final String STOCK_RELEASE_COMPLETED = "StockReleaseCompleted";
     public static final String ORDER_PLACED = "OrderPlaced";
     public static final String ORDER_CONFIRMED = "OrderConfirmed";
     public static final String ORDER_CANCELLED = "OrderCancelled";

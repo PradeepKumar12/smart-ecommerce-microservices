@@ -1,5 +1,13 @@
 # Learning Notes
 
+## Phase 9
+
+- Saga compensation writes refund and stock-release events to the same payment
+  transaction and preserves their per-order publication order.
+- A durable inventory release marker prevents delayed reservation events from
+  reserving stock after cancellation.
+- A processed-event marker must commit with its business operation, not before.
+
 ## Phase 1
 
 - A Maven parent POM centralizes Java and Spring dependency versions.

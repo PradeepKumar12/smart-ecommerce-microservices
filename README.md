@@ -2,6 +2,22 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 9: Saga Reliability
+
+Order, inventory and payment services coordinate through transactional
+outboxes. A stock reservation failure cancels the order. A payment failure
+releases reserved stock before cancellation. Cancelling a paid order triggers
+a simulated refund before stock release; cancelling an unpaid order requests
+release directly. Pending orders time out after 15 minutes by default.
+Payment initiation remains an explicit customer API call after stock is reserved.
+
+Consumers use processed-event records and bounded retries with service-specific
+dead-letter topics. Provision and monitor these topics; out-of-order or
+permanently invalid messages may require replay. See the [event catalog](docs/event-catalog.md)
+for the flow, configuration and limitations. The Kafka/MySQL integration tests
+require Docker or Podman. Full cross-service saga and crash-recovery tests are
+not yet implemented.
+
 ## Phase 8: Notification Service
 
 The notification service consumes order and payment events and stores simulated
@@ -31,9 +47,8 @@ Payments are serialized per order, keyed by `Idempotency-Key`, and retain
 idempotency response snapshots across retries. Failed payments can be retried
 with a new key; admins can refund successful payments with an idempotency key.
 `PaymentSucceeded`, `PaymentFailed`, and `PaymentRefunded` use the existing
-version-1 payload contracts and a transactional outbox.
-The later failure/release/re-reservation saga is not included in this phase;
-retrying does not itself reserve stock again.
+version-1 payload contracts and a transactional outbox. Retrying does not
+itself reserve stock again.
 
 Set `PAYMENT_DB_USERNAME`, `PAYMENT_DB_PASSWORD`,
 `PAYMENT_SIMULATION_FAIL_KEY_PREFIX` and `KAFKA_BOOTSTRAP_SERVERS`, then start
@@ -58,9 +73,8 @@ Seller refunds use deterministic proportional allocation; see
 [API documentation](docs/api-documentation.md) and
 [database design](docs/database-design.md) for details.
 
-The full inventory/payment saga is not implemented. Checkout does not charge a
-customer or guarantee stock availability until the inventory reservation
-events arrive, and cancelling a paid order does not itself execute a refund.
+Checkout does not charge a customer or guarantee stock availability until the
+inventory reservation events arrive.
 Keep internal service ports private: trusted identity headers are supplied by
 the gateway.
 
