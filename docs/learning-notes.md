@@ -1,5 +1,13 @@
 # Learning Notes
 
+## Phase 11
+
+- Role-aware routes improve the interface but backend authorization remains authoritative.
+- Checkout and payment are separate because stock reservation occurs asynchronously.
+- Reusing an idempotency key protects payment retries after an uncertain response.
+- Browser-exposed Vite variables are public; session storage is readable by
+  same-origin scripts and does not replace XSS protection.
+
 ## Phase 10
 
 - Seller order responses must filter order items by seller, not just orders.

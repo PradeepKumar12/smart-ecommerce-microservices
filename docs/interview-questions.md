@@ -1,5 +1,10 @@
 # Interview Questions
 
+## Phase 11
+
+1. Why must the server enforce roles even when routes are protected in React?
+2. Why should a payment retry reuse its idempotency key after a network failure?
+
 ## Phase 10
 
 1. Why must a seller's order view filter items as well as orders?
