@@ -4,15 +4,14 @@ import com.smartecommerce.contracts.RoleConstants;
 import com.smartecommerce.order.model.OrderModels.Sales;
 import com.smartecommerce.order.service.OrderException;
 import com.smartecommerce.order.service.OrderService;
-import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class SellerDashboardController {
-    public record Dashboard(List<InventoryDashboardClient.Stock> stock,
-                            List<InventoryDashboardClient.Stock> lowStock, Sales sales) {}
+    public record Dashboard(InventoryDashboardClient.StockPage stock,
+                            InventoryDashboardClient.StockPage lowStock, Sales sales) {}
     private final OrderService orders;
     private final InventoryDashboardClient inventory;
 

@@ -2,6 +2,7 @@ package com.smartecommerce.gateway.filter;
 
 import com.smartecommerce.gateway.security.JwtValidator;
 import com.smartecommerce.gateway.security.AccountStatusClient;
+import com.smartecommerce.gateway.security.LoginRateLimiter;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -10,6 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import io.jsonwebtoken.Claims;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.net.InetSocketAddress;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import tools.jackson.databind.json.JsonMapper;
@@ -25,7 +27,8 @@ class SecurityAndCorrelationFilterTest {
             new SecurityAndCorrelationFilter(
                     new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
                     JsonMapper.builder().build(),
-                    org.mockito.Mockito.mock(AccountStatusClient.class)
+                    org.mockito.Mockito.mock(AccountStatusClient.class),
+                    new LoginRateLimiter(10, 60)
             );
 
     @Test
@@ -79,7 +82,8 @@ class SecurityAndCorrelationFilterTest {
         Claims claims = mock(Claims.class);
         when(validator.validate("token")).thenReturn(claims);
         when(claims.getSubject()).thenReturn("user");
-        var tested = new SecurityAndCorrelationFilter(validator, JsonMapper.builder().build(), accounts);
+        var tested = new SecurityAndCorrelationFilter(validator, JsonMapper.builder().build(), accounts,
+                new LoginRateLimiter(10, 60));
         var anonymous = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/sales").build());
         tested.filter(anonymous, exchange -> Mono.empty()).block();
         assertEquals(HttpStatus.UNAUTHORIZED, anonymous.getResponse().getStatusCode());
@@ -107,5 +111,47 @@ class SecurityAndCorrelationFilterTest {
                 .header("Authorization", "Bearer token").build());
         tested.filter(unavailable, exchange -> Mono.empty()).block();
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, unavailable.getResponse().getStatusCode());
+    }
+
+    @Test
+    void rateLimitsLoginByRemoteAddressAndAddsSecurityHeaders() {
+        var tested = new SecurityAndCorrelationFilter(
+                new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
+                JsonMapper.builder().build(), mock(AccountStatusClient.class), new LoginRateLimiter(1, 60));
+        var request = MockServerHttpRequest.post("/api/auth/login")
+                .remoteAddress(new InetSocketAddress("127.0.0.1", 12345)).build();
+        var first = MockServerWebExchange.from(request);
+        tested.filter(first, exchange -> Mono.empty()).block();
+        assertEquals("nosniff", first.getResponse().getHeaders().getFirst("X-Content-Type-Options"));
+        assertEquals("DENY", first.getResponse().getHeaders().getFirst("X-Frame-Options"));
+
+        var second = MockServerWebExchange.from(request);
+        tested.filter(second, exchange -> Mono.empty()).block();
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, second.getResponse().getStatusCode());
+        assertNotNull(second.getResponse().getHeaders().getFirst("Retry-After"));
+    }
+
+    @Test
+    void usesAppendedClientAddressFromPrivateProxyForwardingHeader() {
+        var tested = new SecurityAndCorrelationFilter(
+                new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
+                JsonMapper.builder().build(), mock(AccountStatusClient.class), new LoginRateLimiter(1, 60));
+        var proxyAddress = new InetSocketAddress("172.20.0.5", 8080);
+        var first = MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/login")
+                .remoteAddress(proxyAddress)
+                .header("X-Forwarded-For", "192.0.2.99, 198.51.100.10").build());
+        var secondClient = MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/login")
+                .remoteAddress(proxyAddress)
+                .header("X-Forwarded-For", "203.0.113.55, 198.51.100.11").build());
+        var sameClientWithSpoofedPrefix = MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/login")
+                .remoteAddress(proxyAddress)
+                .header("X-Forwarded-For", "203.0.113.56, 198.51.100.10").build());
+
+        tested.filter(first, exchange -> Mono.empty()).block();
+        tested.filter(secondClient, exchange -> Mono.empty()).block();
+        tested.filter(sameClientWithSpoofedPrefix, exchange -> Mono.empty()).block();
+
+        assertEquals(HttpStatus.TOO_MANY_REQUESTS, sameClientWithSpoofedPrefix.getResponse().getStatusCode());
     }
 }

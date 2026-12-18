@@ -54,7 +54,9 @@ Public endpoint. Requires `storeName`; the service assigns `ROLE_SELLER`.
 `POST /api/auth/login`
 
 Returns a JWT and user response. Wrong credentials use a generic unauthorized
-message.
+message. The gateway limits login attempts by client address; the configured
+default is 10 attempts per 60 seconds. A blocked request returns HTTP 429 and
+includes `Retry-After`.
 
 ### Current User
 
@@ -115,16 +117,18 @@ Seller identity and role come only from trusted gateway headers.
 
 - `PUT /api/seller/stock/{productId}` sets available quantity
 - `GET /api/seller/stock/{productId}` views one owned product
-- `GET /api/seller/stock` lists all owned stock
-- `GET /api/seller/stock/low` lists owned stock at or below the configured threshold
+- `GET /api/seller/stock?page=0&size=20` returns a page of owned stock
+- `GET /api/seller/stock/low?page=0&size=20` returns a page of owned stock at or below the configured threshold
 
 ### Admin Stock API
 
-- `GET /api/admin/stock` lists every stock record
+- `GET /api/admin/stock?page=0&size=20` returns a page of stock records
 - `GET /api/admin/inventory?page=0&size=20` supports `sellerId` and `maxQuantity` filters
 
-All inventory APIs use trusted `X-User-Id` and `X-User-Role` gateway headers.
-Negative quantities are rejected and another seller's stock returns 404.
+Paged inventory responses include `content`, `page`, `size`, `totalElements`,
+and `totalPages`; page size is limited to 100. All inventory APIs use trusted
+`X-User-Id` and `X-User-Role` gateway headers. Negative quantities are rejected
+and another seller's stock returns 404.
 
 ## Cart and Order Service
 
@@ -147,7 +151,7 @@ be exposed directly to untrusted clients.
 | `GET /api/seller/orders?page=0&size=20` | Orders containing the seller's items; only those items are returned |
 | `GET /api/admin/sales` | Platform-wide paid, non-cancelled sales and UTC daily/monthly reports |
 | `GET /api/admin/orders` | Paginated orders; optionally filter by `status` and `paid` |
-| `GET /api/seller/dashboard` | Seller stock, low-stock alerts and sales summary |
+| `GET /api/seller/dashboard` | Sales summary and the first 100 seller stock/low-stock records, including page totals |
 
 Quantity must be 1–10,000. Empty checkout and invalid status transitions
 return 409; missing cart items return 404. Checkout returns 404 for a missing

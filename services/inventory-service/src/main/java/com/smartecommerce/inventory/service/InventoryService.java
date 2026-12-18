@@ -28,6 +28,7 @@ import com.smartecommerce.inventory.outbox.OutboxRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
@@ -112,29 +113,36 @@ public class InventoryService {
         return toResponse(stock);
     }
 
-    public List<StockResponse> listOwnStock(String sellerId, String role) {
+    @Transactional(readOnly = true)
+    public StockPage listOwnStock(String sellerId, String role, int page, int size) {
         requireSeller(role);
-        return stockRepository.findBySellerId(sellerId).stream().map(this::toResponse).toList();
+        validatePagination(page, size);
+        return toPage(stockRepository.findBySellerId(
+                sellerId, PageRequest.of(page, size, Sort.by("productId"))));
     }
 
-    public List<StockResponse> listLowStock(String sellerId, String role) {
+    @Transactional(readOnly = true)
+    public StockPage listLowStock(String sellerId, String role, int page, int size) {
         requireSeller(role);
-        return stockRepository.findBySellerId(sellerId).stream()
-                .filter(stock -> stock.getAvailableQuantity() <= lowStockThreshold)
-                .map(this::toResponse).toList();
+        validatePagination(page, size);
+        return toPage(stockRepository.findBySellerIdAndAvailableQuantityLessThanEqual(
+                sellerId, lowStockThreshold, PageRequest.of(page, size, Sort.by("productId"))));
     }
 
-    public List<StockResponse> listAll(String role) {
+    @Transactional(readOnly = true)
+    public StockPage listAll(String role, int page, int size) {
         requireAdmin(role);
-        return stockRepository.findAll().stream().map(this::toResponse).toList();
+        validatePagination(page, size);
+        return toPage(stockRepository.findAll(PageRequest.of(page, size, Sort.by("productId"))));
     }
 
     @Transactional(readOnly = true)
     public StockPage monitor(String role, String sellerId, Integer maxQuantity, int page, int size) {
         requireAdmin(role);
-        if (page < 0 || size < 1 || size > 100 || (maxQuantity != null && maxQuantity < 0)) {
+        if ((maxQuantity != null && maxQuantity < 0)) {
             throw new IllegalArgumentException("Invalid inventory filter or pagination");
         }
+        validatePagination(page, size);
         Specification<StockEntity> specification = (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> filters = new ArrayList<>();
             if (sellerId != null && !sellerId.isBlank()) filters.add(builder.equal(root.get("sellerId"), sellerId));
@@ -142,6 +150,16 @@ public class InventoryService {
             return builder.and(filters.toArray(new jakarta.persistence.criteria.Predicate[0]));
         };
         var result = stockRepository.findAll(specification, PageRequest.of(page, size, Sort.by("productId")));
+        return toPage(result);
+    }
+
+    private static void validatePagination(int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new IllegalArgumentException("Invalid pagination");
+        }
+    }
+
+    private StockPage toPage(Page<StockEntity> result) {
         return new StockPage(result.getContent().stream().map(this::toResponse).toList(),
                 result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }

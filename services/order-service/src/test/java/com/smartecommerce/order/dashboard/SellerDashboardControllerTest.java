@@ -14,8 +14,9 @@ class SellerDashboardControllerTest {
     void dashboardRequiresSellerAndUsesCallerIdentity() throws Exception {
         OrderService orders = mock(OrderService.class);
         InventoryDashboardClient inventory = mock(InventoryDashboardClient.class);
-        when(inventory.stock("seller", "Bearer token", false)).thenReturn(List.of());
-        when(inventory.stock("seller", "Bearer token", true)).thenReturn(List.of());
+        var emptyPage = new InventoryDashboardClient.StockPage(List.of(), 0, 100, 0, 0);
+        when(inventory.stock("seller", "Bearer token", false)).thenReturn(emptyPage);
+        when(inventory.stock("seller", "Bearer token", true)).thenReturn(emptyPage);
         var mvc = MockMvcBuilders.standaloneSetup(new SellerDashboardController(orders, inventory))
                 .setControllerAdvice(new ApiExceptionHandler()).build();
         mvc.perform(get("/api/seller/dashboard").header("X-User-Id", "seller")

@@ -1,11 +1,28 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import { AdminDashboard, AdminInventory, AdminNotifications, AdminOrders, AdminPayments, AdminProducts, AdminUsers } from './admin/AdminPages'
-import { CartPage, OrderPage, OrdersPage, ProductPage, ProductsPage, ProfilePage } from './customer/CustomerPages'
-import { SellerDashboard, SellerInventory, SellerOrders, SellerProducts, SellerSales } from './seller/SellerPages'
 import { AuthProvider, ProtectedRoute, useAuth } from './shared/auth'
-import { AuthPage } from './shared/AuthPages'
 import type { Role } from './shared/types'
 import type { ReactNode } from 'react'
+
+const AdminDashboard = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminDashboard })))
+const AdminInventory = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminInventory })))
+const AdminNotifications = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminNotifications })))
+const AdminOrders = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminOrders })))
+const AdminPayments = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminPayments })))
+const AdminProducts = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminProducts })))
+const AdminUsers = lazy(() => import('./admin/AdminPages').then(page => ({ default: page.AdminUsers })))
+const CartPage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.CartPage })))
+const OrderPage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.OrderPage })))
+const OrdersPage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.OrdersPage })))
+const ProductPage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.ProductPage })))
+const ProductsPage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.ProductsPage })))
+const ProfilePage = lazy(() => import('./customer/CustomerPages').then(page => ({ default: page.ProfilePage })))
+const SellerDashboard = lazy(() => import('./seller/SellerPages').then(page => ({ default: page.SellerDashboard })))
+const SellerInventory = lazy(() => import('./seller/SellerPages').then(page => ({ default: page.SellerInventory })))
+const SellerOrders = lazy(() => import('./seller/SellerPages').then(page => ({ default: page.SellerOrders })))
+const SellerProducts = lazy(() => import('./seller/SellerPages').then(page => ({ default: page.SellerProducts })))
+const SellerSales = lazy(() => import('./seller/SellerPages').then(page => ({ default: page.SellerSales })))
+const AuthPage = lazy(() => import('./shared/AuthPages').then(page => ({ default: page.AuthPage })))
 
 function Guard({ role, children }: { role: Role; children: ReactNode }) {
   return <ProtectedRoute roles={[role]}>{children}</ProtectedRoute>
@@ -23,7 +40,7 @@ function Layout() {
         {user && <><Link to="/profile">Profile</Link><button onClick={signOut}>Sign out</button></>}
       </nav>
     </header>
-    <main><Routes>
+    <main><Suspense fallback={<p role="status">Loading page...</p>}><Routes>
       <Route path="/" element={<ProductsPage />} />
       <Route path="/products/:id" element={<ProductPage />} />
       <Route path="/login" element={<AuthPage mode="login" />} />
@@ -47,7 +64,7 @@ function Layout() {
       <Route path="/admin/payments" element={<Guard role="ROLE_ADMIN"><AdminPayments /></Guard>} />
       <Route path="/admin/notifications" element={<Guard role="ROLE_ADMIN"><AdminNotifications /></Guard>} />
       <Route path="*" element={<section><h1>Page not found</h1><Link to="/">Return to products</Link></section>} />
-    </Routes><p className="currency-note">Prices displayed in USD; the API does not specify a currency.</p></main>
+    </Routes></Suspense><p className="currency-note">Prices displayed in USD; the API does not specify a currency.</p></main>
   </>
 }
 export default function App() {

@@ -15,6 +15,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import org.mockito.ArgumentCaptor;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -74,5 +76,24 @@ class ProductControllerTest {
                                 new ProductRequest("Keyboard", null,
                                         new BigDecimal("49.99")))))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void ignoresClientSuppliedSellerIdAndUsesTrustedHeader() throws Exception {
+        when(productService.create(eq("seller-100"), any(ProductRequest.class)))
+                .thenReturn(new ProductResponse("product-100", "seller-100", "Keyboard",
+                        null, new BigDecimal("49.99"), null, null, null));
+
+        mockMvc.perform(post("/api/products")
+                        .header("X-User-Id", "seller-100")
+                        .header("X-User-Role", RoleConstants.ROLE_SELLER)
+                        .contentType("application/json")
+                        .content("{\"name\":\"Keyboard\",\"description\":null,"
+                                + "\"price\":49.99,\"sellerId\":\"seller-victim\"}"))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<ProductRequest> request = ArgumentCaptor.forClass(ProductRequest.class);
+        verify(productService).create(eq("seller-100"), request.capture());
+        assertEquals("Keyboard", request.getValue().name());
     }
 }

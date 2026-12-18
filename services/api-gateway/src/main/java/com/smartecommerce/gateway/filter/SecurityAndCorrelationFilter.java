@@ -3,6 +3,7 @@ package com.smartecommerce.gateway.filter;
 import com.smartecommerce.contracts.CommonErrorResponse;
 import com.smartecommerce.gateway.security.JwtValidator;
 import com.smartecommerce.gateway.security.AccountStatusClient;
+import com.smartecommerce.gateway.security.LoginRateLimiter;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -18,6 +19,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import org.springframework.web.reactive.function.client.WebClientException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.util.concurrent.TimeoutException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,17 +34,21 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
     private final JwtValidator jwtValidator;
     private final JsonMapper jsonMapper;
     private final AccountStatusClient accountStatus;
+    private final LoginRateLimiter loginRateLimiter;
 
     public SecurityAndCorrelationFilter(JwtValidator jwtValidator,
                                         JsonMapper jsonMapper,
-                                        AccountStatusClient accountStatus) {
+                                        AccountStatusClient accountStatus,
+                                        LoginRateLimiter loginRateLimiter) {
         this.jwtValidator = jwtValidator;
         this.jsonMapper = jsonMapper;
         this.accountStatus = accountStatus;
+        this.loginRateLimiter = loginRateLimiter;
     }
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        setSecurityHeaders(exchange);
         String path = exchange.getRequest().getURI().getPath();
         HttpMethod method = exchange.getRequest().getMethod();
 
@@ -52,6 +59,17 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
             correlationId = UUID.randomUUID().toString();
         }
         final String finalCorrelationId = correlationId;
+
+        if ("/api/auth/login".equals(path) && HttpMethod.POST.equals(method)) {
+            String clientKey = clientAddress(exchange);
+            if (!loginRateLimiter.tryAcquire(clientKey)) {
+                exchange.getResponse().getHeaders().set(
+                        HttpHeaders.RETRY_AFTER,
+                        Long.toString(loginRateLimiter.retryAfterSeconds(clientKey)));
+                return error(exchange, finalCorrelationId, HttpStatus.TOO_MANY_REQUESTS,
+                        "Too Many Requests", "Login rate limit exceeded");
+            }
+        }
 
         ServerHttpRequest.Builder builder = exchange.getRequest()
                 .mutate()
@@ -168,6 +186,45 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 .bufferFactory()
                 .wrap(json.getBytes(StandardCharsets.UTF_8));
         return exchange.getResponse().writeWith(Mono.just(buffer));
+    }
+
+    private static void setSecurityHeaders(ServerWebExchange exchange) {
+        Runnable applyHeaders = () -> {
+            HttpHeaders headers = exchange.getResponse().getHeaders();
+            headers.set("X-Content-Type-Options", "nosniff");
+            headers.set("X-Frame-Options", "DENY");
+            headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+            headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            headers.set("Content-Security-Policy",
+                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        };
+        applyHeaders.run();
+        exchange.getResponse().beforeCommit(() -> {
+            applyHeaders.run();
+            return Mono.empty();
+        });
+    }
+
+    private static String clientAddress(ServerWebExchange exchange) {
+        InetSocketAddress remoteAddress = exchange.getRequest().getRemoteAddress();
+        if (remoteAddress == null) return "unknown";
+        InetAddress peer = remoteAddress.getAddress();
+        if (peer != null && isPrivateProxy(peer)) {
+            String forwardedFor = exchange.getRequest().getHeaders().getFirst("X-Forwarded-For");
+            if (forwardedFor != null && !forwardedFor.isBlank()) {
+                String[] chain = forwardedFor.split(",");
+                String client = chain[chain.length - 1].trim();
+                if (!client.isBlank() && !"unknown".equalsIgnoreCase(client)) return client;
+            }
+        }
+        return peer == null
+                ? remoteAddress.getHostString()
+                : peer.getHostAddress();
+    }
+
+    private static boolean isPrivateProxy(InetAddress address) {
+        return address.isLoopbackAddress() || address.isSiteLocalAddress()
+                || address.isLinkLocalAddress();
     }
 
     @Override

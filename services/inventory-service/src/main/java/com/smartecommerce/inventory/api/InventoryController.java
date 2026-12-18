@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -46,23 +45,29 @@ public class InventoryController {
     }
 
     @GetMapping("/seller/stock")
-    public List<StockResponse> listOwnStock(
+    public InventoryService.StockPage listOwnStock(
             @RequestHeader("X-User-Id") String sellerId,
-            @RequestHeader("X-User-Role") String role) {
-        return inventoryService.listOwnStock(sellerId, role);
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return inventoryService.listOwnStock(sellerId, role, page, size);
     }
 
     @GetMapping("/seller/stock/low")
-    public List<StockResponse> listLowStock(
+    public InventoryService.StockPage listLowStock(
             @RequestHeader("X-User-Id") String sellerId,
-            @RequestHeader("X-User-Role") String role) {
-        return inventoryService.listLowStock(sellerId, role);
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return inventoryService.listLowStock(sellerId, role, page, size);
     }
 
     @GetMapping("/admin/stock")
-    public List<StockResponse> listAll(
-            @RequestHeader("X-User-Role") String role) {
-        return inventoryService.listAll(role);
+    public InventoryService.StockPage listAll(
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return inventoryService.listAll(role, page, size);
     }
 
     @GetMapping("/admin/inventory")

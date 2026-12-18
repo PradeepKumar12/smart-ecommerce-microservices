@@ -70,4 +70,14 @@ class InventoryControllerTest {
                         .content("{\"availableQuantity\":-1}"))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void sellerStockListAcceptsPageParameters() throws Exception {
+        mockMvc.perform(get("/api/seller/stock?page=2&size=25")
+                        .header("X-User-Id", "seller-1")
+                        .header("X-User-Role", RoleConstants.ROLE_SELLER))
+                .andExpect(status().isOk());
+
+        verify(inventoryService).listOwnStock("seller-1", RoleConstants.ROLE_SELLER, 2, 25);
+    }
 }
