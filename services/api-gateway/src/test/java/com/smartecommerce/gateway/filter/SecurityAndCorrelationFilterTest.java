@@ -2,7 +2,11 @@ package com.smartecommerce.gateway.filter;
 
 import com.smartecommerce.gateway.security.JwtValidator;
 import com.smartecommerce.gateway.security.AccountStatusClient;
+import com.smartecommerce.gateway.security.InMemoryLoginRateLimiter;
 import com.smartecommerce.gateway.security.LoginRateLimiter;
+import com.smartecommerce.gateway.security.LoginRateLimitStoreUnavailableException;
+import java.time.Clock;
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -29,7 +33,7 @@ class SecurityAndCorrelationFilterTest {
                     new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
                     JsonMapper.builder().build(),
                     org.mockito.Mockito.mock(AccountStatusClient.class),
-                    new LoginRateLimiter(10, 60)
+                    rateLimiter(10, 60)
             );
 
     @Test
@@ -110,7 +114,7 @@ class SecurityAndCorrelationFilterTest {
         when(validator.validate("token")).thenReturn(claims);
         when(claims.getSubject()).thenReturn("user");
         var tested = new SecurityAndCorrelationFilter(validator, JsonMapper.builder().build(), accounts,
-                new LoginRateLimiter(10, 60));
+                rateLimiter(10, 60));
         var anonymous = MockServerWebExchange.from(MockServerHttpRequest.get("/api/admin/sales").build());
         tested.filter(anonymous, exchange -> Mono.empty()).block();
         assertEquals(HttpStatus.UNAUTHORIZED, anonymous.getResponse().getStatusCode());
@@ -144,7 +148,7 @@ class SecurityAndCorrelationFilterTest {
     void rateLimitsLoginByRemoteAddressAndAddsSecurityHeaders() {
         var tested = new SecurityAndCorrelationFilter(
                 new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
-                JsonMapper.builder().build(), mock(AccountStatusClient.class), new LoginRateLimiter(1, 60));
+                JsonMapper.builder().build(), mock(AccountStatusClient.class), rateLimiter(1, 60));
         var request = MockServerHttpRequest.post("/api/auth/login")
                 .remoteAddress(new InetSocketAddress("127.0.0.1", 12345)).build();
         var first = MockServerWebExchange.from(request);
@@ -163,7 +167,7 @@ class SecurityAndCorrelationFilterTest {
     void usesAppendedClientAddressFromPrivateProxyForwardingHeader() {
         var tested = new SecurityAndCorrelationFilter(
                 new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
-                JsonMapper.builder().build(), mock(AccountStatusClient.class), new LoginRateLimiter(1, 60));
+                JsonMapper.builder().build(), mock(AccountStatusClient.class), rateLimiter(1, 60));
         var proxyAddress = new InetSocketAddress("172.20.0.5", 8080);
         var first = MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/login")
                 .remoteAddress(proxyAddress)
@@ -180,5 +184,27 @@ class SecurityAndCorrelationFilterTest {
         tested.filter(sameClientWithSpoofedPrefix, exchange -> Mono.empty()).block();
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, sameClientWithSpoofedPrefix.getResponse().getStatusCode());
+    }
+
+    @Test
+    void failsClosedWhenSharedRateLimitStoreIsUnavailable() {
+        LoginRateLimiter limiter = mock(LoginRateLimiter.class);
+        when(limiter.tryAcquire("127.0.0.1")).thenReturn(Mono.error(
+                new LoginRateLimitStoreUnavailableException(
+                        new IllegalStateException("store unavailable"))));
+        var tested = new SecurityAndCorrelationFilter(
+                new JwtValidator("phase-three-gateway-secret-key-32-bytes-minimum"),
+                JsonMapper.builder().build(), mock(AccountStatusClient.class), limiter);
+        var exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/api/auth/login")
+                .remoteAddress(new InetSocketAddress("127.0.0.1", 12345)).build());
+
+        tested.filter(exchange, ignored -> Mono.empty()).block();
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exchange.getResponse().getStatusCode());
+    }
+
+    private static LoginRateLimiter rateLimiter(int maxAttempts, long windowSeconds) {
+        return new InMemoryLoginRateLimiter(
+                maxAttempts, Duration.ofSeconds(windowSeconds), Clock.systemUTC());
     }
 }

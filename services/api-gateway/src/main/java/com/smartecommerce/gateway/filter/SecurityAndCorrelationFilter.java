@@ -4,6 +4,7 @@ import com.smartecommerce.contracts.CommonErrorResponse;
 import com.smartecommerce.gateway.security.JwtValidator;
 import com.smartecommerce.gateway.security.AccountStatusClient;
 import com.smartecommerce.gateway.security.LoginRateLimiter;
+import com.smartecommerce.gateway.security.LoginRateLimitStoreUnavailableException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -62,22 +63,42 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
 
         if ("/api/auth/login".equals(path) && HttpMethod.POST.equals(method)) {
             String clientKey = clientAddress(exchange);
-            if (!loginRateLimiter.tryAcquire(clientKey)) {
-                exchange.getResponse().getHeaders().set(
-                        HttpHeaders.RETRY_AFTER,
-                        Long.toString(loginRateLimiter.retryAfterSeconds(clientKey)));
-                return error(exchange, finalCorrelationId, HttpStatus.TOO_MANY_REQUESTS,
-                        "Too Many Requests", "Login rate limit exceeded");
-            }
+            return loginRateLimiter.tryAcquire(clientKey)
+                    .flatMap(decision -> {
+                        if (!decision.allowed()) {
+                            exchange.getResponse().getHeaders().set(
+                                    HttpHeaders.RETRY_AFTER,
+                                    Long.toString(decision.retryAfterSeconds()));
+                            return error(exchange, finalCorrelationId, HttpStatus.TOO_MANY_REQUESTS,
+                                    "Too Many Requests", "Login rate limit exceeded");
+                        }
+                        return continueRequest(exchange, chain, path, method, finalCorrelationId);
+                    })
+                    .onErrorResume(LoginRateLimitStoreUnavailableException.class, failure -> {
+                        log.atError()
+                                .addKeyValue("correlationId", finalCorrelationId)
+                                .addKeyValue("path", path)
+                                .log("Shared login rate-limit store unavailable");
+                        return error(exchange, finalCorrelationId, HttpStatus.SERVICE_UNAVAILABLE,
+                                "Service Unavailable", "Login protection unavailable");
+                    });
         }
 
+        return continueRequest(exchange, chain, path, method, finalCorrelationId);
+    }
+
+    private Mono<Void> continueRequest(ServerWebExchange exchange,
+                                       GatewayFilterChain chain,
+                                       String path,
+                                       HttpMethod method,
+                                       String correlationId) {
         ServerHttpRequest.Builder builder = exchange.getRequest()
                 .mutate()
                 .headers(headers -> {
                     headers.remove("X-User-Id");
                     headers.remove("X-User-Role");
                     headers.remove("X-User-Roles");
-                    headers.set("X-Correlation-Id", finalCorrelationId);
+                    headers.set("X-Correlation-Id", correlationId);
                 });
 
         if (isPublic(path, method)) {
@@ -88,7 +109,7 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 .getHeaders()
                 .getFirst(HttpHeaders.AUTHORIZATION);
         if (authorization == null || !authorization.startsWith("Bearer ")) {
-            return unauthorized(exchange, finalCorrelationId, "Authentication required");
+            return unauthorized(exchange, correlationId, "Authentication required");
         }
 
         try {
@@ -96,12 +117,12 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
             String userId = claims.getSubject();
             String role = claims.get("role", String.class);
             if (userId == null || userId.isBlank() || role == null || role.isBlank()) {
-                return unauthorized(exchange, finalCorrelationId, "Authentication required");
+                return unauthorized(exchange, correlationId, "Authentication required");
             }
 
             String requiredRole = requiredRole(path, method);
             if (requiredRole != null && !requiredRole.equals(role)) {
-                return forbidden(exchange, finalCorrelationId,
+                return forbidden(exchange, correlationId,
                         "Insufficient permissions");
             }
 
@@ -115,12 +136,12 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                     .onErrorMap(TimeoutException.class, AccountCheckFailure::new)
                     .flatMap(active -> active
                             ? chain.filter(exchange.mutate().request(builder.build()).build())
-                            : unauthorized(exchange, finalCorrelationId, "Authentication required"))
+                            : unauthorized(exchange, correlationId, "Authentication required"))
                     .onErrorResume(AccountCheckFailure.class, error ->
-                            error(exchange, finalCorrelationId, HttpStatus.SERVICE_UNAVAILABLE,
+                            error(exchange, correlationId, HttpStatus.SERVICE_UNAVAILABLE,
                                     "Service Unavailable", "Account validation unavailable"));
         } catch (JwtException | IllegalArgumentException exception) {
-            return unauthorized(exchange, finalCorrelationId, "Authentication required");
+            return unauthorized(exchange, correlationId, "Authentication required");
         }
     }
 

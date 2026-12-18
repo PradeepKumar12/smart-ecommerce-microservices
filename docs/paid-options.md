@@ -6,6 +6,7 @@
 | Managed Kafka | Hosted Kafka operations | Apache Kafka in Docker KRaft mode | Pricing and licensing may change |
 | Managed MySQL | Hosted database operations | MySQL Community in Docker | Pricing and licensing may change |
 | Managed Kubernetes | Hosted cluster operations | kind or minikube | Pricing and licensing may change |
+| Managed Redis-compatible store | Shared rate-limiting and cache state | Valkey, an open-source Redis-compatible store, in local Compose/Kubernetes | Managed-service pricing and terms may change; verify them before selection |
 | Hosted payment processor | Accepting and processing customer payments | Deterministic local payment simulator; no external payment calls | Verify pricing yourself before any future provider selection |
 | Hosted email delivery provider | Sending transactional emails | Store simulated notification records locally; no emails are sent | Verify pricing yourself before any future provider selection |
 | Amazon ECR | Store and scan container images | Local Docker images; current CD publishes to GHCR | Storage, scanning and transfer may cost money; verify [ECR pricing](https://aws.amazon.com/ecr/pricing/) |
