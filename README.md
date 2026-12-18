@@ -10,6 +10,15 @@ The [Terraform examples](deploy/aws/terraform/) are **NOT APPLIED** and no AWS
 resources are created. CI retains the required `ci-success` check; CD only
 publishes images to GHCR on `master` after CI and production-environment
 approval, with no cloud deployment.
+## Phase 14: Local Kubernetes
+
+Local kind/minikube manifests are in [deploy/k8s](deploy/k8s). They deploy all
+services, plus single-replica local MySQL and Kafka StatefulSets, and use
+Kustomize to generate a Secret from the ignored local `deploy/k8s/secrets.env`.
+See [Kubernetes deployment instructions](docs/kubernetes.md) for cluster
+creation, image loading, apply, port-forward, verification, and cleanup.
+Kubernetes tooling was unavailable during implementation, so runtime
+validation remains unverified.
 
 ## Phase 13: Docker and Compose
 
