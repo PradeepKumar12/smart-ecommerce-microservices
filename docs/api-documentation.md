@@ -92,3 +92,38 @@ Seller identity and role come only from trusted gateway headers.
 
 All inventory APIs use trusted `X-User-Id` and `X-User-Role` gateway headers.
 Negative quantities are rejected and another seller's stock is forbidden.
+
+## Cart and Order Service
+
+Access via the gateway with a customer JWT. The gateway strips incoming identity
+headers and supplies `X-User-Id` and `X-User-Role`; the order service must not
+be exposed directly to untrusted clients.
+
+| Method and path | Behavior |
+|---|---|
+| `GET /api/cart` | List the caller's product IDs and quantities |
+| `POST /api/cart/items` | Add `{"productId":"<uuid>","quantity":1}`; duplicate returns 409 |
+| `PUT /api/cart/items/{productId}` | Set `{"quantity":1}` for an existing item |
+| `DELETE /api/cart/items/{productId}` | Remove an existing item |
+| `POST /api/orders/checkout` | Create pending order from current product snapshots; clear cart atomically |
+| `GET /api/orders?page=0&size=20` | Caller history, newest first; size 1–100 |
+| `GET /api/orders/{id}` | Caller order details; other customers receive 404 |
+| `POST /api/orders/{id}/cancel` | Cancel caller's pending or confirmed order |
+| `PATCH /api/admin/orders/{id}/status` | Admin changes status using `{"status":"SHIPPED"}` |
+| `GET /api/seller/sales` | Seller's own aggregate, UTC daily and UTC monthly sales |
+
+Quantity must be 1–10,000. Empty checkout and invalid status transitions
+return 409; missing cart items return 404. Checkout returns 404 for a missing
+or inactive product, 503 for a product service outage/timeout, and 502 for an
+invalid product response. Lists of orders include `content`, `page`, `size`,
+`totalElements`, and `totalPages`. Sort order is fixed, not client-controlled.
+
+Allowed transitions are `PENDING -> CONFIRMED -> SHIPPED -> DELIVERED`, with
+`PENDING` or `CONFIRMED` also able to move to `CANCELLED`. A matching full
+`PaymentSucceeded` event confirms a pending order. An admin can also confirm
+an order, but an unpaid order never counts as a sale. Cancellation of a paid
+order removes it from sales; it does not initiate a payment refund.
+
+Sales expose sold quantity, distinct order count, gross, refunds, and net.
+Daily/monthly buckets are based on the order's UTC creation date, not the
+payment or refund date. Only paid, non-cancelled orders contribute.

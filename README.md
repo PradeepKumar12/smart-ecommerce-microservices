@@ -2,6 +2,33 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 6: Cart and Order Service
+
+The order service owns `order_db`, carts, order snapshots, payment-event
+projection and seller sales summaries. Checkout obtains current product details
+through the gateway and atomically saves the pending order, its `OrderPlaced`
+outbox event and cart clearing. A background publisher sends order events.
+Seller refunds use deterministic proportional allocation; see
+[API documentation](docs/api-documentation.md) and
+[database design](docs/database-design.md) for details.
+
+The payment service and full inventory/payment saga are not implemented.
+Checkout does not charge a customer or guarantee stock availability, and
+cancelling a paid order does not itself execute a refund. Keep internal service
+ports private: trusted identity headers are supplied by the gateway.
+
+For local use configure `ORDER_DB_USERNAME`, `ORDER_DB_PASSWORD`,
+`ORDER_PRODUCT_API_URL`, `KAFKA_BOOTSTRAP_SERVERS` and the gateway's JWT secret
+in your environment. Start MySQL, Kafka, the gateway and product service, then
+run the order service. The MySQL initialization script creates `order_db` only
+on a new Compose volume; for an existing volume create `order_db` explicitly
+before starting the service. Start it from the repository root with:
+
+```powershell
+mvn -pl services/order-service -am install -DskipTests
+mvn -pl services/order-service spring-boot:run
+```
+
 ## Phase 1: Repository Bootstrap
 
 This repository now contains the Maven parent build, the API Gateway module,

@@ -38,3 +38,13 @@
 - `processed_events` prevents duplicate Kafka events from reserving or releasing stock twice.
 - Stock adjustments and movement history are recorded by the inventory service only.
 - Low-stock thresholds are configuration values and are not stored per seller.
+
+## Phase 6
+
+Checkout must obtain the current active product price and seller from the
+product service, rather than accepting either value from the cart request.
+The quote client applies connection and request timeouts and parses prices as
+`BigDecimal`. Checkout records price and seller snapshots together with an
+outbox entry, in the same transaction that clears the cart. Payment event IDs
+are stored transactionally to prevent duplicate sales/refunds. A proportional
+cent allocation has deterministic remainders and seller refund caps.

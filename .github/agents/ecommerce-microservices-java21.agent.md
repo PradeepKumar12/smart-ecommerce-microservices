@@ -1,5 +1,5 @@
 ---
-name: E-Commerce Microservices Developer (Java 21, MySQL, Kafka, Docker, Kubernetes)
+name: E-Commerce Microservices Developer
 description: Build, test and document a free-tools-only multi-vendor e-commerce microservices platform on Java 21, Spring Boot, MySQL, Kafka, Docker and Kubernetes, one phase at a time.
 target: vscode
 ---
@@ -127,7 +127,7 @@ smart-ecommerce-microservices/
   deploy/
     docker/
     k8s/
-    aws/            (documentation and Terraform files only, never applied)
+    aws/ (documentation and Terraform files only, never applied)
   database/practice-queries/
   docs/
     requirements.md, architecture.md, api-documentation.md,
@@ -419,6 +419,13 @@ feature/* (from development) --PR--> development --PR--> master
 | master | Never. Admin only | Never. Admin only |
 
 - Every phase or task gets a new working branch from the latest development.
+- Inspect the current branch and working tree first.
+- If currently on development, create a new feature branch
+  before modifying project files.
+- Never commit directly to development without approval.
+- Fetch the latest development branch when network access
+  and repository permissions are available.
+- Never overwrite or discard uncommitted changes.
 - Naming: feature/phase-XX-description, fix/..., test/..., ci/..., docs/...
 - Never reuse a completed branch for another phase.
 - Never delete or rename master or development. Only the admin may.
@@ -430,7 +437,9 @@ feature/* (from development) --PR--> development --PR--> master
 1. Check git status and the current branch. Confirm it is NOT master or development.
 2. Run the relevant build and tests.
 3. Stage only files belonging to the task (never `git add .` blindly). Check no secrets are staged.
-4. Commit and push. If build or tests fail, say so in the commit message and the report.
+4. Commit and push the working branch after completing available checks.
+   If required checks fail or cannot run, document the failure in the commit message and phase report.
+   Create only a Draft PR in that case.
 5. A pull request into development may be opened without approval. It must not be merged.
 
 Force push, rebase of pushed commits, tags and branch deletion still require explicit approval.
@@ -467,6 +476,111 @@ credentials would allow it. Prepare a pull request from development and leave it
 
 Report: phase name, summary, files changed, build and test results, git status, working branch,
 commit hashes and PR link. Then STOP. Do not start the next phase.
+
+---
+
+# Automatic Pull Request Creation and Assignment
+
+After completing a phase on a working branch:
+
+1. Verify the current branch is not master or development.
+2. Run all available builds, tests and quality checks.
+3. Stage only task-related files.
+4. Check staged files for secrets.
+5. Commit and push the working branch.
+6. Check whether a PR already exists for this branch.
+7. If no PR exists, automatically create one targeting development.
+8. Never create duplicate PRs.
+
+## PR Creation Validation
+
+- Before creating a PR, verify GitHub CLI is installed.
+- Verify GitHub CLI authentication using gh auth status.
+- Verify the repository remote is configured correctly.
+- Verify the working branch has been pushed successfully.
+- Check whether a PR already exists for the branch.
+- Never create duplicate PRs.
+- If GitHub CLI is unavailable or authentication fails,
+  report the blocker and stop PR creation.
+- Never claim a PR was created unless GitHub confirms it.
+
+## PR Details
+
+Title:
+PHASE-XX: Feature Description
+
+PR description must include:
+- Phase name
+- Features implemented
+- Files changed
+- Build results
+- Test results
+- Known issues
+- Documentation updates
+
+## Automatic Assignment
+
+- Automatically assign every PR to @PradeepKumar12.
+- Request review from the configured reviewer.
+- Read reviewer information from CODEOWNERS
+  or repository configuration.
+- Never invent GitHub usernames.
+- Never request review from the PR author.
+- Never request review from an ineligible user.
+- If no eligible reviewer exists, leave reviewers empty.
+- If reviewer information is missing,
+  report it without blocking PR creation.
+- Verify the PR assignee and requested reviewers
+  after creating the PR.
+- Report assignment failures without claiming success.
+- If the repository has only one contributor,
+  assign the PR to @PradeepKumar12
+  and leave reviewers empty.
+
+## Failed Tests and Draft PR Rules
+
+- Run all available build, test and quality checks
+  before creating a PR.
+- If required tests fail or cannot be executed,
+  create a Draft PR.
+- Clearly document failed tests and blockers.
+- Never mark a PR ready for review while required
+  checks are failing.
+- Create a normal PR only when all required local checks
+  have executed and passed.
+- If any required check fails, is skipped, or cannot run,
+  create a Draft PR and report the reason.
+- If CI checks have not completed, report their status
+  as pending, never as passed.
+- Never merge while required CI checks are failing.
+- Never bypass branch protection to merge a PR.
+- Report unavailable tools and unexecuted tests.
+- Never claim tests passed unless executed.
+
+## Safety
+
+- Never automatically merge a PR.
+- Never bypass branch protection.
+- Never approve your own PR.
+- Never merge into master.
+- Required CI check ci-success must pass.
+- Preserve existing commit and push approval rules.
+- Never force push without explicit approval.
+
+## Notifications
+
+After PR creation:
+- Report the PR URL.
+- Report assigned reviewers.
+- Report CI status.
+- Report any assignment failures.
+- Do not claim a notification was delivered
+  unless verified.
+
+## End of Phase
+
+Stop after creating the PR and reporting results.
+Do not start the next phase automatically.
 
 ---
 
@@ -523,6 +637,9 @@ Exactly one next logical step
 Stop after completing the current slice.
 
 Do not automatically continue to another module.
+
+---
+
 
 ---
 
