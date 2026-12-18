@@ -7,6 +7,12 @@ automated backup, managed storage, or disaster recovery. All service containers
 use the MySQL root account for this isolated demo. Do not reuse these settings
 for a shared or production cluster.
 
+The gateway's login limiter uses the single-replica Valkey deployment in this
+namespace. It is intentionally ephemeral and has no authentication in this
+isolated demo; production must use a secured, shared Redis-compatible store
+with TLS, an externally managed password and an availability strategy suitable
+for the deployment.
+
 The generated ConfigMap activates the `dev` Spring profile so service-local
 OpenAPI/Swagger documentation is available inside the cluster. These manifests
 are intentionally not a production profile; production deployments must use
@@ -121,6 +127,8 @@ resource metrics; check it with `kubectl get hpa -n ecommerce` and
   StatefulSets are ready.
 - MySQL fails on first startup: check the Secret keys and MySQL logs. The
   database creation script runs only when the data directory is empty.
+- Gateway returns 503 for login: confirm the Valkey deployment is available
+  with `kubectl get pods -n ecommerce -l app=valkey` and inspect its logs.
 - `Pending` PVCs: check the local cluster's default StorageClass and available
   disk.
 - HPA shows `<unknown>`: install/enable Metrics Server and wait for its first

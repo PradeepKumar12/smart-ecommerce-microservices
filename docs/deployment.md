@@ -2,9 +2,10 @@
 
 This Compose setup is for local development and demonstration, not production.
 It builds seven Java 21 service images and the React frontend, then runs them
-with MySQL Community and Kafka in KRaft mode. Application containers use a
-non-root user and share a private Compose network. Only the gateway, frontend,
-MySQL and Kafka ports are published, bound to localhost.
+with MySQL Community, Kafka in KRaft mode and Valkey for shared login
+rate-limiting. Application containers use a non-root user and share a private
+Compose network. Only the gateway, frontend, MySQL and Kafka ports are
+published, bound to localhost; Valkey is internal and has no persistent data.
 
 ## Prerequisites
 
@@ -24,10 +25,14 @@ MySQL password and JWT secret. `JWT_SECRET` must be at least 32 bytes. Keep
 `.env` local; it is ignored by Git. Do not use production credentials here.
 Optional `ADMIN_EMAIL` and `ADMIN_PASSWORD` values configure a local admin
 account. Compose activates the `dev` Spring profile for Java services, which
-enables service-local OpenAPI documents and Swagger UI. These local manifests
-are not production configuration; production deployments must activate `prod`
-and provide each service's required database, Kafka, JWT and service-URL
-environment values.
+enables service-local OpenAPI documents and Swagger UI. The gateway uses the
+internal Valkey service for login rate-limiting. These local manifests are not
+production configuration; production deployments must activate `prod` and
+provide each service's required database, Kafka, JWT and service-URL
+environment values. The gateway production profile also requires
+`RATE_LIMIT_STORE_HOST`, `RATE_LIMIT_STORE_PORT` and
+`RATE_LIMIT_STORE_PASSWORD`; TLS is enabled by default and can be controlled
+with `RATE_LIMIT_STORE_SSL`.
 
 PowerShell:
 
@@ -59,6 +64,7 @@ Wait until all application services report `healthy`. Default endpoints:
 | Gateway OpenAPI (dev profile) | `http://localhost:8080/v3/api-docs` |
 | MySQL | `localhost:3306` |
 | Kafka host listener | `localhost:9092` |
+| Valkey | Internal only (`valkey:6379` on the Compose network) |
 
 Set `FRONTEND_HOST_PORT`, `GATEWAY_HOST_PORT`, `MYSQL_HOST_PORT`,
 `KAFKA_HOST_PORT` or `KAFKA_CONTROLLER_HOST_PORT` in `.env` to change published

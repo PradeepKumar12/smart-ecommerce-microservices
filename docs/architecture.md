@@ -79,7 +79,8 @@ each service's MySQL migrations.
 ## Runtime and operations
 
 Spring Boot 4.1.3, Java 21, Spring Cloud Gateway, Kafka KRaft, MySQL Community,
-Docker Compose and local Kubernetes manifests are used. The Actuator
+Valkey for shared gateway login rate-limiting, Docker Compose and local
+Kubernetes manifests are used. The Actuator
 `health`, `health/readiness`, `health/liveness` and `metrics` endpoints are
 configured. OpenAPI documents and Swagger UI are enabled for `dev` and `test`;
 they are disabled for `prod`. Production structured console logs use ECS JSON
