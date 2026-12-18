@@ -1,6 +1,8 @@
 package com.smartecommerce.payment.api;
 
 import com.smartecommerce.payment.model.PaymentModels.PaymentResponse;
+import com.smartecommerce.payment.model.PaymentModels.PaymentPage;
+import com.smartecommerce.payment.model.PaymentModels.Status;
 import com.smartecommerce.payment.service.PaymentException;
 import com.smartecommerce.payment.service.PaymentService;
 import jakarta.validation.Valid;
@@ -15,11 +17,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api")
 public class PaymentController {
+    private static final Logger log = LoggerFactory.getLogger(PaymentController.class);
     public record RefundRequest(@NotBlank @Size(max = 500) String reason) {}
 
     private final PaymentService service;
@@ -59,12 +65,22 @@ public class PaymentController {
 
     @PostMapping("/admin/payments/{paymentId}/refund")
     public PaymentResponse refund(
+            @RequestHeader("X-User-Id") String actor,
             @RequestHeader("X-User-Role") String role,
             @PathVariable String paymentId,
             @RequestHeader("Idempotency-Key") String key,
             @RequestHeader(value = "X-Correlation-Id", required = false) String correlationId,
             @Valid @RequestBody RefundRequest request) {
-        return service.refund(role, paymentId, request.reason(), key, correlation(correlationId));
+        PaymentResponse result = service.refund(role, paymentId, request.reason(), key, correlation(correlationId));
+        log.info("Admin payment refund actor={} payment={}", actor, paymentId);
+        return result;
+    }
+
+    @GetMapping("/admin/payments")
+    public PaymentPage monitor(@RequestHeader("X-User-Role") String role,
+            @RequestParam(required = false) Status status, @RequestParam(required = false) String orderId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        return service.monitor(role, status, orderId, page, size);
     }
 
     private UUID correlation(String value) {

@@ -7,6 +7,8 @@ import com.smartecommerce.payment.model.PaymentModels.OrderSnapshot;
 import com.smartecommerce.payment.model.PaymentModels.IdempotencyRecord;
 import com.smartecommerce.payment.model.PaymentModels.Payment;
 import com.smartecommerce.payment.model.PaymentModels.PendingOutbox;
+import com.smartecommerce.payment.model.PaymentModels.PaymentPage;
+import com.smartecommerce.payment.model.PaymentModels.Status;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,4 +27,5 @@ public interface PaymentRepository {
     void appendOutbox(String eventId, String eventType, String orderId, String payload);
     List<PendingOutbox> lockPendingOutbox(int limit);
     void markOutboxPublished(String eventId);
+    PaymentPage monitor(Status status, String orderId, int page, int size);
 }

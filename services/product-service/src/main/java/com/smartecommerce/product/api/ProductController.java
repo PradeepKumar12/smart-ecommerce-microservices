@@ -19,10 +19,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @RestController
 @RequestMapping("/api")
 public class ProductController {
+    private static final Logger log = LoggerFactory.getLogger(ProductController.class);
 
     private final ProductService productService;
 
@@ -118,7 +121,9 @@ public class ProductController {
             @RequestHeader("X-User-Role") String role,
             @PathVariable String id) {
         requireRole(role, RoleConstants.ROLE_ADMIN);
-        return productService.disable(sellerId, role, id);
+        ProductResponse product = productService.disable(sellerId, role, id);
+        log.info("Admin product disable actor={} product={}", sellerId, id);
+        return product;
     }
 
     @DeleteMapping("/admin/products/{id}")
@@ -128,6 +133,7 @@ public class ProductController {
             @PathVariable String id) {
         requireRole(role, RoleConstants.ROLE_ADMIN);
         productService.delete(sellerId, role, id);
+        log.info("Admin product delete actor={} product={}", sellerId, id);
         return ResponseEntity.noContent().build();
     }
 

@@ -5,9 +5,12 @@ import com.smartecommerce.product.api.ProductRequest;
 import com.smartecommerce.product.api.ProductResponse;
 import com.smartecommerce.product.domain.ProductEntity;
 import com.smartecommerce.product.domain.ProductRepository;
+import com.smartecommerce.product.domain.SellerAccountStateRepository;
+import com.smartecommerce.product.domain.SellerAccountState;
 import com.smartecommerce.product.outbox.OutboxRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
@@ -29,15 +32,18 @@ class ProductServiceTest {
     private ProductRepository productRepository;
     private OutboxRepository outboxRepository;
     private ProductService productService;
+    private SellerAccountStateRepository sellerStates;
 
     @BeforeEach
     void setUp() {
         productRepository = mock(ProductRepository.class);
         outboxRepository = mock(OutboxRepository.class);
+        sellerStates = mock(SellerAccountStateRepository.class);
         productService = new ProductService(
                 productRepository,
                 outboxRepository,
-                JsonMapper.builder().build()
+                JsonMapper.builder().build(),
+                sellerStates
         );
     }
 
@@ -79,7 +85,7 @@ class ProductServiceTest {
         ProductEntity product = new ProductEntity(
                 "product-300", "seller-a", "Laptop",
                 null, new BigDecimal("999.99"));
-        when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+        when(productRepository.findAll(ArgumentMatchers.<Specification<ProductEntity>>any(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(product), Pageable.ofSize(20), 1));
 
         var response = productService.search(
@@ -87,5 +93,16 @@ class ProductServiceTest {
 
         assertEquals(1, response.totalElements());
         assertEquals("Laptop", response.content().getFirst().name());
+    }
+
+    @Test
+    void publicDetailHidesSuspendedSellersProducts() {
+        ProductEntity product = new ProductEntity("product", "seller", "Name", null, BigDecimal.ONE);
+        SellerAccountState state = mock(SellerAccountState.class);
+        when(productRepository.findById("product")).thenReturn(Optional.of(product));
+        when(sellerStates.findById("seller")).thenReturn(Optional.of(state));
+        when(state.getStatus()).thenReturn("SUSPENDED", "ACTIVE");
+        assertThrows(ProductNotFoundException.class, () -> productService.getPublic("product"));
+        assertEquals("product", productService.getPublic("product").id());
     }
 }

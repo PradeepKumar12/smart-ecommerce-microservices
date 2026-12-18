@@ -40,6 +40,14 @@ public class NotificationService {
         return repository.list(page, size);
     }
 
+    @Transactional(readOnly = true)
+    public Page list(int page, int size, String type, String recipient) {
+        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Invalid pagination");
+        if (type != null && (type.isBlank() || type.length() > 100)) throw new IllegalArgumentException("Invalid type");
+        if (recipient != null) identifier(recipient);
+        return repository.list(page, size, type, recipient);
+    }
+
     private static void identifier(String value) {
         if (value == null || value.isBlank() || value.length() > 36
                 || !value.matches("[A-Za-z0-9_-]+")) {

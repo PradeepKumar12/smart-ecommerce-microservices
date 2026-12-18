@@ -18,6 +18,7 @@ import com.smartecommerce.order.model.OrderModels.Page;
 import com.smartecommerce.order.model.OrderModels.PeriodSales;
 import com.smartecommerce.order.model.OrderModels.Sale;
 import com.smartecommerce.order.model.OrderModels.Sales;
+import com.smartecommerce.order.model.OrderModels.SellerOrder;
 import com.smartecommerce.order.model.OrderModels.Status;
 import com.smartecommerce.order.product.ProductCatalogClient;
 import com.smartecommerce.order.product.ProductQuote;
@@ -132,6 +133,23 @@ public class OrderService {
                 count, (int) Math.min(Integer.MAX_VALUE, (count + size - 1) / size));
     }
 
+    @Transactional(readOnly = true)
+    public Page<SellerOrder> sellerOrders(String seller, int page, int size) {
+        identity(seller);
+        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Invalid pagination");
+        long count = repository.sellerOrderCount(seller);
+        return new Page<>(repository.sellerOrders(seller, page, size), page, size,
+                count, (int) Math.min(Integer.MAX_VALUE, (count + size - 1) / size));
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Order> adminOrders(Status status, Boolean paid, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) throw new IllegalArgumentException("Invalid pagination");
+        long count = repository.adminOrderCount(status, paid);
+        return new Page<>(repository.adminOrders(status, paid, page, size), page, size,
+                count, (int) Math.min(Integer.MAX_VALUE, (count + size - 1) / size));
+    }
+
     @Transactional
     public Order cancel(String customer, String id, String correlation) {
         identity(customer);
@@ -157,7 +175,10 @@ public class OrderService {
     public Order advance(String id, Status target, String correlation) {
         Order order = repository.find(id, true).orElseThrow(() ->
                 new OrderException(OrderException.Kind.NOT_FOUND, "Order not found"));
-        if (target == null || target == Status.CANCELLED) conflict("Invalid status transition");
+        if ((order.status() != Status.CONFIRMED || target != Status.SHIPPED)
+                && (order.status() != Status.SHIPPED || target != Status.DELIVERED)) {
+            conflict("Invalid status transition");
+        }
         transition(order, target, correlation(correlation));
         return repository.find(id, false).orElseThrow();
     }
@@ -273,7 +294,15 @@ public class OrderService {
     @Transactional(readOnly = true)
     public Sales sales(String seller) {
         identity(seller);
-        List<Sale> sales = repository.sales(seller);
+        return summarizeSales(repository.sales(seller));
+    }
+
+    @Transactional(readOnly = true)
+    public Sales platformSales() {
+        return summarizeSales(repository.platformSales());
+    }
+
+    private Sales summarizeSales(List<Sale> sales) {
         return new Sales(sales.stream().mapToLong(Sale::quantity).sum(), sales.size(),
                 sum(sales, false), sum(sales, true), sum(sales, false).subtract(sum(sales, true)),
                 periods(sales, false), periods(sales, true));

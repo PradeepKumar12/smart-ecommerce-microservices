@@ -2,6 +2,7 @@ package com.smartecommerce.payment.model;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 
 public final class PaymentModels {
     private PaymentModels() {}
@@ -53,4 +54,8 @@ public final class PaymentModels {
     public record IdempotencyRecord(String operation, String responsePayload) {}
 
     public record PendingOutbox(String eventId, String aggregateId, String topic, String payload) {}
+
+    public record PaymentMonitor(String paymentId, String orderId, BigDecimal amount, Status status,
+                                 Instant createdAt, Instant updatedAt) {}
+    public record PaymentPage(List<PaymentMonitor> content, int page, int size, long totalElements, int totalPages) {}
 }

@@ -8,8 +8,8 @@ used in the target architecture.
 
 The auth-user service owns the `auth_user_db` schema.
 
-- `users`: account identity, BCrypt password hash, role and optional store name
-- `outbox_events`: transactional `UserRegistered` event publication
+- `users`: account identity, BCrypt password hash, role, account status/revision and optional store name
+- `outbox_events`: transactional `UserRegistered` and `AccountStatusChanged` event publication
 
 The outbox status is `PENDING` or `PUBLISHED`; a published event is not retried.
 
@@ -19,9 +19,12 @@ The product service owns the `product_db` schema.
 
 - `products`: seller ownership, name, description, `DECIMAL(19,2)` price and status
 - `outbox_events`: transactional `ProductCreated` publication
+- `seller_account_state`: latest observed seller account status and revision
+- `processed_user_events`: idempotent account status event consumption
 
-Name and price columns have indexes for search. Stock is intentionally not
-stored in this service.
+Name and price columns have indexes for search. Product visibility follows the
+local seller account projection; older revisions cannot overwrite newer ones.
+Stock is intentionally not stored in this service.
 
 ## Inventory Service
 

@@ -6,6 +6,11 @@ import com.smartecommerce.auth.api.RegisterRequest;
 import com.smartecommerce.auth.api.SellerRegisterRequest;
 import com.smartecommerce.auth.user.AuthService;
 import com.smartecommerce.auth.user.DuplicateEmailException;
+import com.smartecommerce.auth.user.AdminUserService;
+import com.smartecommerce.auth.user.AccountStatus;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.UUID;
 import com.smartecommerce.contracts.RoleConstants;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +49,8 @@ class AuthServiceIntegrationTest {
 
     @Autowired
     private AuthService authService;
+    @Autowired private AdminUserService adminUsers;
+    @Autowired private JdbcTemplate db;
 
     @Test
     void registersCustomerAndRejectsDuplicateEmail() {
@@ -73,5 +80,19 @@ class AuthServiceIntegrationTest {
         AuthResponse login = authService.login(
                 new LoginRequest(email, "SellerPass123"));
         assertNotNull(login.token());
+    }
+
+    @Test
+    void disablingSellerCommitsStatusAndOutboxTogether() {
+        String email = "inactive-" + UUID.randomUUID() + "@example.test";
+        AuthResponse registered = authService.registerSeller(
+                new SellerRegisterRequest(email, "SellerPass123", "Shop"));
+        String id = registered.user().id();
+        adminUsers.changeStatus("admin", id, AccountStatus.DISABLED, UUID.randomUUID());
+        assertThrows(BadCredentialsException.class, () -> authService.login(new LoginRequest(email, "SellerPass123")));
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE event_type=? AND payload LIKE ?",
+                Integer.class, "AccountStatusChanged", "%" + id + "%"));
+        adminUsers.changeStatus("admin", id, AccountStatus.ACTIVE, UUID.randomUUID());
+        assertNotNull(authService.login(new LoginRequest(email, "SellerPass123")).token());
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class PaymentExceptionHandler {
@@ -31,6 +32,12 @@ public class PaymentExceptionHandler {
     ResponseEntity<CommonErrorResponse> badRequest(
             IllegalArgumentException exception, HttpServletRequest request) {
         return response(HttpStatus.BAD_REQUEST, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<CommonErrorResponse> invalidParameter(
+            MethodArgumentTypeMismatchException exception, HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "Invalid request parameter", request);
     }
 
     @ExceptionHandler(MissingRequestHeaderException.class)

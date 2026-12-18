@@ -104,6 +104,23 @@ class OrderServiceTest {
     }
 
     @Test
+    void adminCannotConfirmPendingOrder() {
+        when(repo.find("order", true)).thenReturn(Optional.of(order(Status.PENDING, false)));
+        assertEquals(OrderException.Kind.CONFLICT,
+                assertThrows(OrderException.class, () -> service.advance("order", Status.CONFIRMED, null)).kind());
+        verify(repo, never()).status(anyString(), any());
+    }
+
+    @Test
+    void sellerOrdersUseTheCallerIdentityAndValidatePagination() {
+        when(repo.sellerOrderCount("seller")).thenReturn(1L);
+        var result = service.sellerOrders("seller", 0, 20);
+        assertEquals(1, result.totalElements());
+        verify(repo).sellerOrders("seller", 0, 20);
+        assertThrows(IllegalArgumentException.class, () -> service.sellerOrders("seller", 0, 101));
+    }
+
+    @Test
     void paymentEventsAreIdempotentAndRefundsUseSnapshotSellerSubtotals() {
         Order paid = order(Status.CONFIRMED, true);
         when(repo.find("order", true)).thenReturn(Optional.of(paid));
@@ -191,6 +208,18 @@ class OrderServiceTest {
         assertEquals(2, sales.soldQuantity());
         assertEquals("2026-01-02", sales.daily().getFirst().period());
         assertEquals("2026-01", sales.monthly().getFirst().period());
+    }
+
+    @Test
+    void platformSalesIncludeRefundsAndCountOrdersOnce() {
+        when(repo.platformSales()).thenReturn(List.of(
+                new Sale("order", Instant.parse("2026-01-02T00:00:00Z"), 3,
+                        new BigDecimal("15.00"), new BigDecimal("2.50"))));
+        var sales = service.platformSales();
+        assertEquals(1, sales.totalOrders());
+        assertEquals(3, sales.soldQuantity());
+        assertEquals(new BigDecimal("15.00"), sales.gross());
+        assertEquals(new BigDecimal("12.50"), sales.netRevenue());
     }
 
     private static Order order(Status status, boolean paid) {

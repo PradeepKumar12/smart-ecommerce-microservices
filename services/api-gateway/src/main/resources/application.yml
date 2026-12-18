@@ -23,6 +23,10 @@ spring:
               uri: ${gateway.auth-service-url}
               predicates:
                 - Path=/api/auth/**
+            - id: admin-users
+              uri: ${gateway.auth-service-url}
+              predicates:
+                - Path=/api/admin/users,/api/admin/users/**
             - id: products
               uri: ${gateway.product-service-url}
               predicates:
@@ -38,15 +42,15 @@ spring:
             - id: inventory
               uri: ${gateway.inventory-service-url}
               predicates:
-                - Path=/api/seller/stock/**,/api/seller/stock,/api/admin/stock/**,/api/admin/stock
+                - Path=/api/seller/stock/**,/api/seller/stock,/api/admin/stock/**,/api/admin/stock,/api/admin/inventory
             - id: orders
               uri: ${gateway.order-service-url}
               predicates:
-                - Path=/api/cart,/api/cart/**,/api/orders,/api/orders/**,/api/seller/sales,/api/seller/sales/**,/api/admin/orders/**
+                - Path=/api/cart,/api/cart/**,/api/orders,/api/orders/**,/api/seller/sales,/api/seller/sales/**,/api/seller/orders,/api/seller/orders/**,/api/seller/dashboard,/api/admin/orders,/api/admin/orders/**,/api/admin/sales
             - id: payments
               uri: ${gateway.payment-service-url}
               predicates:
-                - Path=/api/payments/**,/api/admin/payments/**
+                - Path=/api/payments/**,/api/admin/payments,/api/admin/payments/**
             - id: notifications
               uri: ${gateway.notification-service-url}
               predicates:

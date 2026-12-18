@@ -2,6 +2,7 @@ package com.smartecommerce.gateway.filter;
 
 import com.smartecommerce.contracts.CommonErrorResponse;
 import com.smartecommerce.gateway.security.JwtValidator;
+import com.smartecommerce.gateway.security.AccountStatusClient;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
@@ -16,6 +17,8 @@ import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
+import org.springframework.web.reactive.function.client.WebClientException;
+import java.util.concurrent.TimeoutException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -27,11 +30,14 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
 
     private final JwtValidator jwtValidator;
     private final JsonMapper jsonMapper;
+    private final AccountStatusClient accountStatus;
 
     public SecurityAndCorrelationFilter(JwtValidator jwtValidator,
-                                        JsonMapper jsonMapper) {
+                                        JsonMapper jsonMapper,
+                                        AccountStatusClient accountStatus) {
         this.jwtValidator = jwtValidator;
         this.jsonMapper = jsonMapper;
+        this.accountStatus = accountStatus;
     }
 
     @Override
@@ -57,9 +63,7 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 });
 
         if (isPublic(path, method)) {
-            return chain.filter(exchange.mutate()
-                    .request(builder.build())
-                    .build());
+            return chain.filter(exchange.mutate().request(builder.build()).build());
         }
 
         String authorization = exchange.getRequest()
@@ -73,7 +77,7 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
             Claims claims = jwtValidator.validate(authorization.substring(7));
             String userId = claims.getSubject();
             String role = claims.get("role", String.class);
-            if (role == null || role.isBlank()) {
+            if (userId == null || userId.isBlank() || role == null || role.isBlank()) {
                 return unauthorized(exchange, finalCorrelationId, "Authentication required");
             }
 
@@ -88,9 +92,15 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 headers.set("X-User-Role", role);
                 headers.set("X-User-Roles", role);
             });
-            return chain.filter(exchange.mutate()
-                    .request(builder.build())
-                    .build());
+            return accountStatus.active(authorization)
+                    .onErrorMap(WebClientException.class, AccountCheckFailure::new)
+                    .onErrorMap(TimeoutException.class, AccountCheckFailure::new)
+                    .flatMap(active -> active
+                            ? chain.filter(exchange.mutate().request(builder.build()).build())
+                            : unauthorized(exchange, finalCorrelationId, "Authentication required"))
+                    .onErrorResume(AccountCheckFailure.class, error ->
+                            error(exchange, finalCorrelationId, HttpStatus.SERVICE_UNAVAILABLE,
+                                    "Service Unavailable", "Account validation unavailable"));
         } catch (JwtException | IllegalArgumentException exception) {
             return unauthorized(exchange, finalCorrelationId, "Authentication required");
         }
@@ -105,7 +115,8 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
                 || path.equals("/api/auth/login")) {
             return true;
         }
-        return HttpMethod.GET.equals(method) && path.startsWith("/api/products/");
+        return HttpMethod.GET.equals(method)
+                && (path.equals("/api/products") || path.startsWith("/api/products/"));
     }
 
     String requiredRole(String path, HttpMethod method) {
@@ -162,5 +173,11 @@ public class SecurityAndCorrelationFilter implements GlobalFilter, Ordered {
     @Override
     public int getOrder() {
         return -100;
+    }
+
+    private static class AccountCheckFailure extends RuntimeException {
+        AccountCheckFailure(Throwable cause) {
+            super(cause);
+        }
     }
 }

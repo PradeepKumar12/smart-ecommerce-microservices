@@ -45,13 +45,30 @@ public class NotificationRepository {
     }
 
     public Page list(int page, int size) {
-        Long count = db.queryForObject("SELECT COUNT(*) FROM notifications", Long.class);
+        return list(page, size, null, null);
+    }
+
+    public Page list(int page, int size, String type, String recipient) {
+        List<String> conditions = new java.util.ArrayList<>();
+        List<Object> parameters = new java.util.ArrayList<>();
+        if (type != null) {
+            conditions.add("type=?");
+            parameters.add(type);
+        }
+        if (recipient != null) {
+            conditions.add("recipient=?");
+            parameters.add(recipient);
+        }
+        String filter = conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+        Long count = db.queryForObject("SELECT COUNT(*) FROM notifications" + filter, Long.class, parameters.toArray());
         if (count == null) throw new IllegalStateException("Notification count unavailable");
+        parameters.add(size);
+        parameters.add((long) page * size);
         List<Notification> records = db.query("SELECT id,type,recipient,subject,body,related_id,created_at "
-                        + "FROM notifications ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                        + "FROM notifications" + filter + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
                 (r, n) -> new Notification(r.getString(1), r.getString(2), r.getString(3),
                         r.getString(4), r.getString(5), r.getString(6), r.getTimestamp(7).toInstant()),
-                size, (long) page * size);
+                parameters.toArray());
         return new Page(records, page, size, count, (count + size - 1) / size);
     }
 }

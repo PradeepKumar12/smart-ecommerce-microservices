@@ -3,6 +3,7 @@ package com.smartecommerce.contracts;
 public final class EventTypes {
 
     public static final String USER_REGISTERED = "UserRegistered";
+    public static final String ACCOUNT_STATUS_CHANGED = "AccountStatusChanged";
     public static final String PRODUCT_CREATED = "ProductCreated";
     public static final String STOCK_RESERVED = "StockReserved";
     public static final String STOCK_RESERVATION_FAILED = "StockReservationFailed";

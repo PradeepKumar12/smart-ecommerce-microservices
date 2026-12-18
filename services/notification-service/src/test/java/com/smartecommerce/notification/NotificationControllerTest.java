@@ -22,5 +22,9 @@ class NotificationControllerTest {
         mvc.perform(get("/api/admin/notifications"))
                 .andExpect(status().isBadRequest());
         verify(service, times(1)).list(0, 20);
+        mvc.perform(get("/api/admin/notifications").param("type", "OrderPlaced")
+                        .param("recipient", "customer").header("X-User-Role", "ROLE_ADMIN"))
+                .andExpect(status().isOk());
+        verify(service).list(0, 20, "OrderPlaced", "customer");
     }
 }

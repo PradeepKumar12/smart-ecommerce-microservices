@@ -10,9 +10,19 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
+import com.smartecommerce.contracts.EventEnvelope;
+import com.smartecommerce.contracts.EventTypes;
+import com.smartecommerce.contracts.events.AccountStatusChanged;
+import com.smartecommerce.product.event.AccountStatusProjector;
+import com.smartecommerce.product.service.ProductNotFoundException;
+import com.smartecommerce.product.service.ProductService;
+import tools.jackson.databind.json.JsonMapper;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
@@ -34,6 +44,9 @@ class ProductRepositoryTest {
 
     @Autowired
     private ProductRepository productRepository;
+    @Autowired private ProductService products;
+    @Autowired private AccountStatusProjector projector;
+    @Autowired private JsonMapper json;
 
     @Test
     void savesAndFindsProductById() {
@@ -50,5 +63,27 @@ class ProductRepositoryTest {
         assertEquals("seller-100",
                 productRepository.findById("product-repository-100")
                         .orElseThrow().getSellerId());
+    }
+
+    @Test
+    void sellerStatusProjectionHidesProductsAndIgnoresOlderEvents() {
+        String id = UUID.randomUUID().toString();
+        String seller = UUID.randomUUID().toString();
+        String name = "Camera-" + id;
+        productRepository.saveAndFlush(new ProductEntity(id, seller, name, null, BigDecimal.TEN));
+        var suspended = new EventEnvelope<>(UUID.randomUUID(), EventTypes.ACCOUNT_STATUS_CHANGED,
+                Instant.now(), UUID.randomUUID(), 1, new AccountStatusChanged(seller, "ROLE_SELLER", "SUSPENDED", 2));
+        projector.receive(json.writeValueAsString(suspended));
+        assertThrows(ProductNotFoundException.class, () -> products.getPublic(id));
+        assertEquals(0, products.search(name, null, null, 0, 20, null).totalElements());
+        var stale = new EventEnvelope<>(UUID.randomUUID(), EventTypes.ACCOUNT_STATUS_CHANGED,
+                Instant.now(), UUID.randomUUID(), 1, new AccountStatusChanged(seller, "ROLE_SELLER", "ACTIVE", 1));
+        projector.receive(json.writeValueAsString(stale));
+        assertThrows(ProductNotFoundException.class, () -> products.getPublic(id));
+        var active = new EventEnvelope<>(UUID.randomUUID(), EventTypes.ACCOUNT_STATUS_CHANGED,
+                Instant.now(), UUID.randomUUID(), 1, new AccountStatusChanged(seller, "ROLE_SELLER", "ACTIVE", 3));
+        projector.receive(json.writeValueAsString(active));
+        assertEquals(id, products.getPublic(id).id());
+        assertEquals(1, products.search(name, null, null, 0, 20, null).totalElements());
     }
 }

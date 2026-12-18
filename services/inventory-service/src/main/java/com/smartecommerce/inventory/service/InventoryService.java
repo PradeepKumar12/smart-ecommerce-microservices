@@ -28,6 +28,9 @@ import com.smartecommerce.inventory.outbox.OutboxRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import tools.jackson.databind.json.JsonMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +44,7 @@ import java.util.UUID;
 
 @Service
 public class InventoryService {
+    public record StockPage(List<StockResponse> content, int page, int size, long totalElements, int totalPages) {}
     private static final Logger log = LoggerFactory.getLogger(InventoryService.class);
     private final StockRepository stockRepository;
     private final ReservationRepository reservationRepository;
@@ -90,7 +94,7 @@ public class InventoryService {
         StockEntity stock = stockRepository.findByProductId(productId)
                 .orElseThrow(() -> new StockNotFoundException("Stock not found"));
         if (!"ROLE_ADMIN".equals(role) && !sellerId.equals(stock.getSellerId())) {
-            throw new ForbiddenException("Insufficient permissions");
+            throw new StockNotFoundException("Stock not found");
         }
         int change = quantity - stock.getAvailableQuantity();
         stock.setAvailableQuantity(quantity);
@@ -104,7 +108,7 @@ public class InventoryService {
         requireSeller(role);
         StockEntity stock = stockRepository.findByProductId(productId)
                 .orElseThrow(() -> new StockNotFoundException("Stock not found"));
-        if (!sellerId.equals(stock.getSellerId())) throw new ForbiddenException("Insufficient permissions");
+        if (!sellerId.equals(stock.getSellerId())) throw new StockNotFoundException("Stock not found");
         return toResponse(stock);
     }
 
@@ -123,6 +127,23 @@ public class InventoryService {
     public List<StockResponse> listAll(String role) {
         requireAdmin(role);
         return stockRepository.findAll().stream().map(this::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public StockPage monitor(String role, String sellerId, Integer maxQuantity, int page, int size) {
+        requireAdmin(role);
+        if (page < 0 || size < 1 || size > 100 || (maxQuantity != null && maxQuantity < 0)) {
+            throw new IllegalArgumentException("Invalid inventory filter or pagination");
+        }
+        Specification<StockEntity> specification = (root, query, builder) -> {
+            List<jakarta.persistence.criteria.Predicate> filters = new ArrayList<>();
+            if (sellerId != null && !sellerId.isBlank()) filters.add(builder.equal(root.get("sellerId"), sellerId));
+            if (maxQuantity != null) filters.add(builder.lessThanOrEqualTo(root.get("availableQuantity"), maxQuantity));
+            return builder.and(filters.toArray(new jakarta.persistence.criteria.Predicate[0]));
+        };
+        var result = stockRepository.findAll(specification, PageRequest.of(page, size, Sort.by("productId")));
+        return new StockPage(result.getContent().stream().map(this::toResponse).toList(),
+                result.getNumber(), result.getSize(), result.getTotalElements(), result.getTotalPages());
     }
 
     @Transactional

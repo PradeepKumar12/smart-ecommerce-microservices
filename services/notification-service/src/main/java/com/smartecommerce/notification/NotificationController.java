@@ -29,9 +29,12 @@ public class NotificationController {
     @GetMapping
     public Page list(@RequestHeader("X-User-Role") String role,
                      @RequestParam(defaultValue = "0") int page,
-                     @RequestParam(defaultValue = "20") int size) {
+                     @RequestParam(defaultValue = "20") int size,
+                     @RequestParam(required = false) String type,
+                     @RequestParam(required = false) String recipient) {
         if (!RoleConstants.ROLE_ADMIN.equals(role)) throw new ForbiddenException();
-        return service.list(page, size);
+        return type == null && recipient == null ? service.list(page, size)
+                : service.list(page, size, type, recipient);
     }
 
     static class ForbiddenException extends RuntimeException {}

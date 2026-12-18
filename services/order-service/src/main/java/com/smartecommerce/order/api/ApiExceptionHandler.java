@@ -2,6 +2,7 @@ package com.smartecommerce.order.api;
 
 import com.smartecommerce.contracts.CommonErrorResponse;
 import com.smartecommerce.order.product.ProductLookupException;
+import com.smartecommerce.order.dashboard.InventoryLookupException;
 import com.smartecommerce.order.service.OrderException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.time.Instant;
@@ -34,6 +35,11 @@ public class ApiExceptionHandler {
             case INVALID_RESPONSE -> HttpStatus.BAD_GATEWAY;
         };
         return error(status, ex.getMessage(), req);
+    }
+
+    @ExceptionHandler(InventoryLookupException.class)
+    ResponseEntity<CommonErrorResponse> inventory(InventoryLookupException ex, HttpServletRequest req) {
+        return error(HttpStatus.SERVICE_UNAVAILABLE, "Inventory service unavailable", req);
     }
 
     @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,

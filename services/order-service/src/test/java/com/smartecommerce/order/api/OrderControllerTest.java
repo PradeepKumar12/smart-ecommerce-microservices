@@ -58,4 +58,34 @@ class OrderControllerTest {
                         .header("X-User-Role", "ROLE_CUSTOMER"))
                 .andExpect(status().isConflict());
     }
+
+    @Test
+    void sellerOrdersRequireSellerRoleAndUseTrustedIdentity() throws Exception {
+        mvc.perform(get("/api/seller/orders").header("X-User-Id", "customer")
+                        .header("X-User-Role", "ROLE_CUSTOMER"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/seller/orders").header("X-User-Id", "seller")
+                        .header("X-User-Role", "ROLE_SELLER"))
+                .andExpect(status().isOk());
+        verify(service).sellerOrders("seller", 0, 20);
+    }
+
+    @Test
+    void platformSalesRequiresAdminRole() throws Exception {
+        mvc.perform(get("/api/admin/sales").header("X-User-Role", "ROLE_SELLER"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/sales").header("X-User-Role", "ROLE_ADMIN"))
+                .andExpect(status().isOk());
+        verify(service).platformSales();
+    }
+
+    @Test
+    void adminOrdersRequireAdminRoleAndForwardFilters() throws Exception {
+        mvc.perform(get("/api/admin/orders").header("X-User-Role", "ROLE_SELLER"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/admin/orders").param("status", "CONFIRMED").param("paid", "true")
+                        .header("X-User-Role", "ROLE_ADMIN"))
+                .andExpect(status().isOk());
+        verify(service).adminOrders(com.smartecommerce.order.model.OrderModels.Status.CONFIRMED, true, 0, 20);
+    }
 }
