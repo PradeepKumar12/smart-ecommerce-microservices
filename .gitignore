@@ -4,6 +4,7 @@ dist/
 .env
 .env.*
 !.env.example
+deploy/k8s/secrets.env
 *.log
 .idea/
 .vscode/

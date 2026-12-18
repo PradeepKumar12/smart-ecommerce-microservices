@@ -2,6 +2,16 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 14: Local Kubernetes
+
+Local kind/minikube manifests are in [deploy/k8s](deploy/k8s). They deploy all
+services, plus single-replica local MySQL and Kafka StatefulSets, and use
+Kustomize to generate a Secret from the ignored local `deploy/k8s/secrets.env`.
+See [Kubernetes deployment instructions](docs/kubernetes.md) for cluster
+creation, image loading, apply, port-forward, verification, and cleanup.
+Kubernetes tooling was unavailable during implementation, so runtime
+validation remains unverified.
+
 ## Phase 13: Docker and Compose
 
 Dockerfiles are provided for all seven Java services and the React frontend.
