@@ -1,5 +1,14 @@
 # Learning Notes
 
+## Phase 12
+
+- Service-level Testcontainers tests validate databases and event consumers;
+  a separate gateway journey is needed to verify the running services together.
+- Host-run Kafka clients must receive a broker address resolvable from the host,
+  not only the Docker Compose service DNS name.
+- Integration suites using persistent local volumes should create unique
+  fixtures and avoid deleting user data during cleanup.
+
 ## Phase 11
 
 - Role-aware routes improve the interface but backend authorization remains authoritative.

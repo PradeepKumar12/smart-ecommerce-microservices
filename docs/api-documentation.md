@@ -1,5 +1,12 @@
 # API Documentation
 
+## Integration testing
+
+Gateway-level integration scenarios and the service Testcontainers suite are
+documented in [Integration Testing](integration-testing.md). These tests use
+test-only accounts and simulated payments; they do not call a real payment
+provider.
+
 ## Frontend integration
 
 The frontend calls these APIs through `VITE_API_BASE_URL`. Customer checkout

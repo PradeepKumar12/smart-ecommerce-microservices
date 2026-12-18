@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
@@ -37,7 +38,8 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
-class OrderInfrastructureTest {
+@Tag("Layer1")
+class OrderInfrastructureL1Test {
     private static final String PRODUCT_A = "11111111-1111-1111-1111-111111111111";
     private static final String PRODUCT_B = "22222222-2222-2222-2222-222222222222";
 

@@ -1,5 +1,12 @@
 # Interview Questions
 
+## Phase 12
+
+1. Why should a microservice integration suite include both service-level
+   database/broker tests and a gateway-level user journey?
+2. How can an idempotency key and processed-event table protect different
+   boundaries of a payment-and-inventory saga?
+
 ## Phase 11
 
 1. Why must the server enforce roles even when routes are protected in React?

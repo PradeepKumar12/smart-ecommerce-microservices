@@ -9,6 +9,7 @@ import com.smartecommerce.inventory.domain.ReservationRepository;
 import com.smartecommerce.inventory.domain.StockEntity;
 import com.smartecommerce.inventory.domain.StockRepository;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -35,7 +36,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(classes = InventoryApplication.class)
-class InventoryConcurrencyTest {
+@Tag("Layer1")
+class InventoryConcurrencyL1Test {
     @Container
     static final MySQLContainer<?> MYSQL =
             new MySQLContainer<>("mysql:8.4");
