@@ -15,3 +15,10 @@
 13. Why should a multi-item order reservation be committed atomically?
 14. How does a processed-event table make Kafka consumption idempotent?
 15. What is the difference between an available quantity and a reservation?
+
+## Phase 6
+
+- Why should checkout obtain a fresh product price rather than trusting a cart?
+- Why is an order-level partial refund insufficient to identify seller revenue?
+- Why must an outbox publisher tolerate duplicate Kafka delivery?
+- How does a locked cart prevent simultaneous duplicate checkouts?

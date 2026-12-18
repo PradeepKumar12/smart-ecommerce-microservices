@@ -35,3 +35,26 @@ The inventory service owns the `inventory_db` schema.
 
 Reservation updates use pessimistic locking and keep an order's stock changes
 atomic. The service never joins or reads product, auth or order service tables.
+
+## Order Service
+
+The `order_db` schema is owned by the order service and is managed by its
+Flyway migration. It contains `carts`, `cart_items`, `orders`, `order_items`,
+`outbox_events`, `processed_events`, and `seller_refunds`. All money columns
+are `DECIMAL(19,2)`. Order items retain product name, seller, quantity and
+price snapshots. Foreign keys are service-local; indexes support customer
+history, seller reporting and pending outbox lookup.
+
+Cart writes and checkout lock the customer's cart row. The order, item rows,
+outbox record and cart clearing commit together. Outbox records are keyed by
+order and sequence; publication is at-least-once. Payment processing locks
+the order and records the event ID in the same transaction as the update.
+
+An order-level refund is split over original seller subtotals. Whole-cent
+floor shares are calculated first; remaining cents go by descending fractional
+remainder, with seller ID as the tie-breaker. A seller is capped at its
+remaining unrefunded subtotal; any excess is redistributed in that same
+deterministic order. Thus repeated partial refunds cannot over-refund a
+seller, and all allocated cents sum to the event amount. Refunds exceeding
+the remaining order balance are rejected. This allocation is a reporting
+policy, not evidence that a specific seller's items were actually returned.

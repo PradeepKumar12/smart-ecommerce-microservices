@@ -38,6 +38,21 @@ written to the inventory outbox and published to `ecommerce.inventory`.
 `OrderPlaced` now includes an additive `items` array containing `productId` and
 `quantity`.
 
+## Phase 6 Implementation
+
+The order service writes `OrderPlaced`, `OrderConfirmed` and `OrderCancelled`
+to its transactional outbox and publishes to `ecommerce.orders`, keyed by
+order ID. Publication is at-least-once; consumers must deduplicate event IDs.
+The order service consumes version 1 `PaymentSucceeded` and `PaymentRefunded`
+from `ecommerce.payments`, with processed IDs committed atomically with order
+updates and refund allocations. A success must match the order total; a refund
+must match the recorded payment and fit the remaining balance.
+
+Payment producers should key events by order ID and publish success before its
+refunds. Failed event processing retries indefinitely and can block its Kafka
+partition until the underlying issue is corrected. No payment producer exists
+yet, and inventory/payment saga coordination is not implemented in this phase.
+
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
 | UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |
