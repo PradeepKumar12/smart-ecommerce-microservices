@@ -2,6 +2,36 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 7: Simulated Payment Service
+
+The payment service owns `payment_db`, consumes `OrderPlaced` and
+`StockReserved`, and accepts payment initiation only after every product in the
+order is reserved. The order total and customer owner come from the trusted
+order event, never from the client. A configurable deterministic simulator
+fails keys beginning with `PAYMENT_SIMULATION_FAIL_KEY_PREFIX` (default
+`fail-`); no payment provider or external payment request is used.
+
+Payments are serialized per order, keyed by `Idempotency-Key`, and retain
+idempotency response snapshots across retries. Failed payments can be retried
+with a new key; admins can refund successful payments with an idempotency key.
+`PaymentSucceeded`, `PaymentFailed`, and `PaymentRefunded` use the existing
+version-1 payload contracts and a transactional outbox.
+The later failure/release/re-reservation saga is not included in this phase;
+retrying does not itself reserve stock again.
+
+Set `PAYMENT_DB_USERNAME`, `PAYMENT_DB_PASSWORD`,
+`PAYMENT_SIMULATION_FAIL_KEY_PREFIX` and `KAFKA_BOOTSTRAP_SERVERS`, then start
+the gateway and services. For a fresh Compose MySQL volume, `payment_db` is
+created by initialization. On an existing volume, create that schema once
+before starting the service. Start it from the repository root:
+
+```powershell
+mvn -pl services/payment-service spring-boot:run
+```
+
+See [payment API](docs/api-documentation.md#payment-service) and
+[database design](docs/database-design.md#payment-service) for details.
+
 ## Phase 6: Cart and Order Service
 
 The order service owns `order_db`, carts, order snapshots, payment-event
@@ -12,10 +42,11 @@ Seller refunds use deterministic proportional allocation; see
 [API documentation](docs/api-documentation.md) and
 [database design](docs/database-design.md) for details.
 
-The payment service and full inventory/payment saga are not implemented.
-Checkout does not charge a customer or guarantee stock availability, and
-cancelling a paid order does not itself execute a refund. Keep internal service
-ports private: trusted identity headers are supplied by the gateway.
+The full inventory/payment saga is not implemented. Checkout does not charge a
+customer or guarantee stock availability until the inventory reservation
+events arrive, and cancelling a paid order does not itself execute a refund.
+Keep internal service ports private: trusted identity headers are supplied by
+the gateway.
 
 For local use configure `ORDER_DB_USERNAME`, `ORDER_DB_PASSWORD`,
 `ORDER_PRODUCT_API_URL`, `KAFKA_BOOTSTRAP_SERVERS` and the gateway's JWT secret
