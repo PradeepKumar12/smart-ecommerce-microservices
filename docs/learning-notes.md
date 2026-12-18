@@ -1,5 +1,13 @@
 # Learning Notes
 
+## Phase 10
+
+- Seller order responses must filter order items by seller, not just orders.
+- Platform reports count each paid, non-cancelled order once and subtract its
+  allocated refunds without multiplying them by the number of items.
+- Account-status projections use a monotonic revision to handle duplicate and
+  out-of-order events. Gateway account checks fail closed if auth is unavailable.
+
 ## Phase 9
 
 - Saga compensation writes refund and stock-release events to the same payment

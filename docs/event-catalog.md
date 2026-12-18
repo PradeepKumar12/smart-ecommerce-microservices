@@ -54,7 +54,8 @@ given order.
 
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
-| UserRegistered | 1 | ecommerce.users | auth-user-service | notification-service | userId, email, role |
+| UserRegistered | 1 | ecommerce.users | auth-user-service | — | userId, email, role |
+| AccountStatusChanged | 1 | ecommerce.users | auth-user-service | product-service | userId, role, status, revision |
 | ProductCreated | 1 | ecommerce.products | product-service | inventory-service | productId, sellerId, name, price |
 | StockReserved | 1 | ecommerce.inventory | inventory-service | payment-service | orderId, productId, quantity |
 | StockReservationFailed | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, requestedQuantity, reason |
@@ -86,6 +87,16 @@ event arriving before its recipient projection can therefore reach the DLT:
 restore the missing order projection and replay the original event, preserving
 its event ID. The DLT contains original event data and must be access-controlled;
 provision source and DLT topics and monitor their lag and failures.
+
+## Phase 10 Implementation
+
+Account changes commit with `AccountStatusChanged` in the auth outbox. Product
+service consumes seller changes into a local projection, ignoring duplicate
+events and older revisions. Inactive seller products are hidden without
+changing their own product status; visibility is restored after an active
+event. Projection updates are asynchronous: provision and monitor
+`ecommerce.users.product-service-dlt` and consumer lag, and replay failures.
+Customer account events are recorded but do not modify product visibility.
 
 ## Phase 9 Implementation
 

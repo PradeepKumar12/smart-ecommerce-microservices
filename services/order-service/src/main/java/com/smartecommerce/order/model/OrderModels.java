@@ -15,6 +15,7 @@ public final class OrderModels {
     public record Order(String id, String customerId, Status status, BigDecimal totalAmount,
                         boolean paid, String paymentId, BigDecimal refundedAmount,
                         Instant createdAt, List<Item> items) {}
+    public record SellerOrder(String id, Status status, Instant createdAt, List<Item> items) {}
     public record Page<T>(List<T> content, int page, int size, long totalElements, int totalPages) {}
     public record Sale(String orderId, Instant createdAt, long quantity,
                        BigDecimal gross, BigDecimal refunds) {}

@@ -1,5 +1,10 @@
 # Interview Questions
 
+## Phase 10
+
+1. Why must a seller's order view filter items as well as orders?
+2. How can joining refunds directly to order items distort sales totals?
+
 ## Phase 9
 
 1. How does an outbox recover when a service crashes after committing its database transaction?

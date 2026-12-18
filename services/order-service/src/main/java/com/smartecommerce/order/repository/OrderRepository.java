@@ -4,6 +4,7 @@ import com.smartecommerce.order.model.OrderModels.CartItem;
 import com.smartecommerce.order.model.OrderModels.Item;
 import com.smartecommerce.order.model.OrderModels.Order;
 import com.smartecommerce.order.model.OrderModels.Sale;
+import com.smartecommerce.order.model.OrderModels.SellerOrder;
 import com.smartecommerce.order.model.OrderModels.Status;
 import java.math.BigDecimal;
 import java.sql.ResultSet;
@@ -98,6 +99,63 @@ public class OrderRepository {
         return headers.countByCustomerId(customer);
     }
 
+    public List<SellerOrder> sellerOrders(String seller, int page, int size) {
+        List<SellerOrder> orders = db.query("""
+                SELECT o.id, o.status, o.created_at FROM orders o
+                WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id=o.id AND i.seller_id=?)
+                ORDER BY o.created_at DESC,o.id DESC LIMIT ? OFFSET ?
+                """, (r, n) -> new SellerOrder(r.getString("id"), Status.valueOf(r.getString("status")),
+                r.getTimestamp("created_at").toInstant(), List.of()), seller, size, (long) page * size);
+        return orders.stream().map(order -> new SellerOrder(order.id(), order.status(), order.createdAt(),
+                db.query("""
+                        SELECT * FROM order_items WHERE order_id=? AND seller_id=? ORDER BY product_id
+                        """, (r, n) -> new Item(r.getString("product_id"), r.getString("product_name"),
+                        r.getString("seller_id"), r.getBigDecimal("unit_price"),
+                        r.getInt("quantity"), r.getBigDecimal("line_total")), order.id(), seller))).toList();
+    }
+
+    public long sellerOrderCount(String seller) {
+        Long count = db.queryForObject("""
+                SELECT COUNT(*) FROM orders o
+                WHERE EXISTS (SELECT 1 FROM order_items i WHERE i.order_id=o.id AND i.seller_id=?)
+                """, Long.class, seller);
+        if (count == null) throw new IllegalStateException("Seller order count unavailable");
+        return count;
+    }
+
+    public List<Order> adminOrders(Status status, Boolean paid, int page, int size) {
+        List<Object> parameters = new java.util.ArrayList<>();
+        String filter = adminOrderFilter(status, paid, parameters);
+        parameters.add(size);
+        parameters.add((long) page * size);
+        List<Order> orders = db.query("SELECT * FROM orders" + filter
+                        + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                (r, n) -> mapOrder(r), parameters.toArray());
+        return orders.stream().map(o -> new Order(o.id(), o.customerId(), o.status(),
+                o.totalAmount(), o.paid(), o.paymentId(), o.refundedAmount(), o.createdAt(), items(o.id()))).toList();
+    }
+
+    public long adminOrderCount(Status status, Boolean paid) {
+        List<Object> parameters = new java.util.ArrayList<>();
+        String filter = adminOrderFilter(status, paid, parameters);
+        Long count = db.queryForObject("SELECT COUNT(*) FROM orders" + filter, Long.class, parameters.toArray());
+        if (count == null) throw new IllegalStateException("Order count unavailable");
+        return count;
+    }
+
+    private String adminOrderFilter(Status status, Boolean paid, List<Object> parameters) {
+        List<String> conditions = new java.util.ArrayList<>();
+        if (status != null) {
+            conditions.add("status=?");
+            parameters.add(status.name());
+        }
+        if (paid != null) {
+            conditions.add("paid=?");
+            parameters.add(paid);
+        }
+        return conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+    }
+
     private List<Item> items(String orderId) {
         return db.query("SELECT * FROM order_items WHERE order_id=? ORDER BY product_id",
                 (r, n) -> new Item(r.getString("product_id"), r.getString("product_name"),
@@ -160,5 +218,16 @@ public class OrderRepository {
                 GROUP BY o.id, o.created_at ORDER BY o.created_at,o.id
                 """, (r, n) -> new Sale(r.getString("id"), r.getTimestamp("created_at").toInstant(),
                 r.getLong("quantity"), r.getBigDecimal("gross"), r.getBigDecimal("refunds")), sellerId, sellerId);
+    }
+
+    public List<Sale> platformSales() {
+        return db.query("""
+                SELECT o.id, o.created_at, SUM(i.quantity) quantity, SUM(i.line_total) gross,
+                    COALESCE((SELECT SUM(r.amount) FROM seller_refunds r WHERE r.order_id=o.id),0) refunds
+                FROM orders o JOIN order_items i ON i.order_id=o.id
+                WHERE o.paid=TRUE AND o.status <> 'CANCELLED'
+                GROUP BY o.id, o.created_at ORDER BY o.created_at,o.id
+                """, (r, n) -> new Sale(r.getString("id"), r.getTimestamp("created_at").toInstant(),
+                r.getLong("quantity"), r.getBigDecimal("gross"), r.getBigDecimal("refunds")));
     }
 }

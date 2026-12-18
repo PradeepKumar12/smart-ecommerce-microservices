@@ -40,6 +40,10 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/api/auth/me")
                         .authenticated()
+                        .requestMatchers("/internal/auth/active")
+                        .authenticated()
+                        .requestMatchers("/api/admin/users", "/api/admin/users/**")
+                        .hasRole("ADMIN")
                         .anyRequest().denyAll())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();

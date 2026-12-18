@@ -116,11 +116,16 @@ class OrderInfrastructureTest {
         kafka.send(TopicConstants.PAYMENTS_TOPIC, order.id(), payload).get(10, TimeUnit.SECONDS);
         await(() -> service.sales("seller-a").refunds().compareTo(new BigDecimal("0.33")) == 0);
         assertEquals(new BigDecimal("0.67"), service.sales("seller-b").refunds());
+        assertEquals(1, service.platformSales().totalOrders());
+        assertEquals(new BigDecimal("3.00"), service.platformSales().gross());
+        assertEquals(new BigDecimal("1.00"), service.platformSales().refunds());
+        assertEquals(new BigDecimal("2.00"), service.platformSales().netRevenue());
         assertEquals(new BigDecimal("0.67"), service.sales("seller-a").netRevenue());
         assertEquals(new BigDecimal("1.33"), service.sales("seller-b").netRevenue());
         service.cancel("customer", order.id(), null);
         assertEquals(0, service.sales("seller-a").totalOrders());
         assertEquals(0, service.sales("seller-b").totalOrders());
+        assertEquals(0, service.platformSales().totalOrders());
     }
 
     @Test
@@ -138,6 +143,21 @@ class OrderInfrastructureTest {
                 Integer.class, failure.eventId().toString()) == 1);
         assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE aggregate_id=? AND event_type=?",
                 Integer.class, order.id(), EventTypes.ORDER_CANCELLED));
+    }
+
+    @Test
+    void sellerOrdersOnlyExposeThatSellersItems() {
+        service.add("customer", PRODUCT_A, 1);
+        service.add("customer", PRODUCT_B, 1);
+        Order order = service.checkout("customer", null);
+        var sellerA = service.sellerOrders("seller-a", 0, 20);
+        assertEquals(1, sellerA.totalElements());
+        assertEquals(order.id(), sellerA.content().getFirst().id());
+        assertEquals(1, sellerA.content().getFirst().items().size());
+        assertEquals(PRODUCT_A, sellerA.content().getFirst().items().getFirst().productId());
+        assertEquals(0, service.sellerOrders("other-seller", 0, 20).totalElements());
+        assertEquals(1, service.adminOrders(Status.PENDING, false, 0, 20).totalElements());
+        assertEquals(0, service.adminOrders(Status.PENDING, true, 0, 20).totalElements());
     }
 
     @Test

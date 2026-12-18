@@ -47,6 +47,22 @@ message.
 Requires a valid JWT. The gateway passes `X-User-Id` and `X-User-Role` as
 trusted headers and removes client-supplied copies.
 
+### Admin Account Management
+
+Admin JWT required through the gateway:
+
+- `GET /api/admin/users?page=0&size=20` (optional `role`, `status`)
+- `GET /api/admin/users/{id}`
+- `PATCH /api/admin/users/{id}/enable`, `/disable`, or `/suspend`
+
+Only customer and seller accounts are managed. Disabled or suspended accounts
+cannot log in or use existing JWTs while inactive. Re-enabling an account
+allows an unexpired prior JWT again. The gateway checks auth-user-service on
+every authenticated request and responds 503 if that check is unavailable.
+Status changes publish an event; seller products are hidden after product-service
+processes it, so visibility is eventually consistent. Admins cannot change
+their own account status.
+
 ## Product API
 
 ### Public Search
@@ -89,9 +105,10 @@ Seller identity and role come only from trusted gateway headers.
 ### Admin Stock API
 
 - `GET /api/admin/stock` lists every stock record
+- `GET /api/admin/inventory?page=0&size=20` supports `sellerId` and `maxQuantity` filters
 
 All inventory APIs use trusted `X-User-Id` and `X-User-Role` gateway headers.
-Negative quantities are rejected and another seller's stock is forbidden.
+Negative quantities are rejected and another seller's stock returns 404.
 
 ## Cart and Order Service
 
@@ -111,6 +128,10 @@ be exposed directly to untrusted clients.
 | `POST /api/orders/{id}/cancel` | Cancel caller's pending or confirmed order |
 | `PATCH /api/admin/orders/{id}/status` | Admin changes status using `{"status":"SHIPPED"}` |
 | `GET /api/seller/sales` | Seller's own aggregate, UTC daily and UTC monthly sales |
+| `GET /api/seller/orders?page=0&size=20` | Orders containing the seller's items; only those items are returned |
+| `GET /api/admin/sales` | Platform-wide paid, non-cancelled sales and UTC daily/monthly reports |
+| `GET /api/admin/orders` | Paginated orders; optionally filter by `status` and `paid` |
+| `GET /api/seller/dashboard` | Seller stock, low-stock alerts and sales summary |
 
 Quantity must be 1–10,000. Empty checkout and invalid status transitions
 return 409; missing cart items return 404. Checkout returns 404 for a missing
@@ -120,8 +141,8 @@ invalid product response. Lists of orders include `content`, `page`, `size`,
 
 Allowed transitions are `PENDING -> CONFIRMED -> SHIPPED -> DELIVERED`, with
 `PENDING` or `CONFIRMED` also able to move to `CANCELLED`. A matching full
-`PaymentSucceeded` event confirms a pending order. An admin can also confirm
-an order, but an unpaid order never counts as a sale. Cancellation of a paid
+`PaymentSucceeded` event confirms a pending order. Admins may only move a
+confirmed order to shipped or a shipped order to delivered. Cancellation of a paid
 order removes it from sales and asynchronously triggers a simulated refund,
 followed by stock release.
 
@@ -144,6 +165,7 @@ Orders marked cancelled by `OrderCancelled` are not payable.
 | `POST /api/payments/orders/{orderId}/retry` | Customer retries a failed payment with a new idempotency key |
 | `GET /api/payments/orders/{orderId}` | Customer reads only their own payment |
 | `POST /api/admin/payments/{paymentId}/refund` | Admin refunds a successful payment; requires key and `{"reason":"..."}` |
+| `GET /api/admin/payments` | Paginated monitoring; optional `status` and `orderId` filters |
 
 Same order/key/operation repeats return the original response snapshot. Reusing
 a key for a different operation returns 409. An owner mismatch is concealed
@@ -160,6 +182,7 @@ failures. This is a test-only simulation, not a payment provider.
 
 `GET /api/admin/notifications?page=0&size=20` requires an admin JWT via the
 gateway and returns `content`, `page`, `size`, `totalElements`, and `totalPages`.
+Optional `type` and `recipient` filters are supported.
 Each entry contains `id`, `type`, `recipient`, `subject`, `body`, `relatedId`,
 and `createdAt`. Recipient is a customer ID, not an email address. Results are
 newest first; page is non-negative and size is 1–100. The internal service must

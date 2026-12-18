@@ -5,6 +5,7 @@ import com.smartecommerce.order.model.OrderModels.CartItem;
 import com.smartecommerce.order.model.OrderModels.Order;
 import com.smartecommerce.order.model.OrderModels.Page;
 import com.smartecommerce.order.model.OrderModels.Sales;
+import com.smartecommerce.order.model.OrderModels.SellerOrder;
 import com.smartecommerce.order.model.OrderModels.Status;
 import com.smartecommerce.order.service.OrderException;
 import com.smartecommerce.order.service.OrderService;
@@ -14,6 +15,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -31,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api")
 public class OrderController {
+    private static final Logger log = LoggerFactory.getLogger(OrderController.class);
     public record AddItem(@NotBlank String productId, @Min(1) @Max(10000) int quantity) {}
     public record Quantity(@Min(1) @Max(10000) int quantity) {}
     public record ChangeStatus(@NotNull Status status) {}
@@ -105,11 +109,22 @@ public class OrderController {
     }
 
     @PatchMapping("/admin/orders/{id}/status")
-    public Order status(@RequestHeader("X-User-Role") String role, @PathVariable String id,
+    public Order status(@RequestHeader("X-User-Id") String actor,
+                        @RequestHeader("X-User-Role") String role, @PathVariable String id,
                         @Valid @RequestBody ChangeStatus change,
                         @RequestHeader(value = "X-Correlation-Id", required = false) String correlation) {
         role(role, RoleConstants.ROLE_ADMIN);
-        return service.advance(id, change.status(), correlation);
+        Order order = service.advance(id, change.status(), correlation);
+        log.info("Admin order status change actor={} order={} status={}", actor, id, change.status());
+        return order;
+    }
+
+    @GetMapping("/admin/orders")
+    public Page<Order> adminOrders(@RequestHeader("X-User-Role") String role,
+            @RequestParam(required = false) Status status, @RequestParam(required = false) Boolean paid,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        role(role, RoleConstants.ROLE_ADMIN);
+        return service.adminOrders(status, paid, page, size);
     }
 
     @GetMapping("/seller/sales")
@@ -117,6 +132,20 @@ public class OrderController {
                        @RequestHeader("X-User-Role") String role) {
         role(role, RoleConstants.ROLE_SELLER);
         return service.sales(seller);
+    }
+
+    @GetMapping("/seller/orders")
+    public Page<SellerOrder> sellerOrders(@RequestHeader("X-User-Id") String seller,
+            @RequestHeader("X-User-Role") String role,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+        role(role, RoleConstants.ROLE_SELLER);
+        return service.sellerOrders(seller, page, size);
+    }
+
+    @GetMapping("/admin/sales")
+    public Sales platformSales(@RequestHeader("X-User-Role") String role) {
+        role(role, RoleConstants.ROLE_ADMIN);
+        return service.platformSales();
     }
 
     private void role(String actual, String required) {

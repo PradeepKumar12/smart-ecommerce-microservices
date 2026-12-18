@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -73,6 +74,24 @@ class InventoryServiceTest {
                 new ProductCreated("product-1", "seller-1", "Keyboard", new BigDecimal("25.00")));
         verify(stockRepository, never()).findByProductId(any());
         verify(stockRepository, never()).save(any());
+    }
+
+    @Test
+    void anotherSellersStockIsNotFoundForReadOrUpdate() {
+        StockEntity stock = new StockEntity("product-1", "seller-1");
+        when(stockRepository.findByProductId("product-1")).thenReturn(Optional.of(stock));
+        assertThrows(StockNotFoundException.class,
+                () -> inventoryService.viewOwnStock("seller-2", "ROLE_SELLER", "product-1"));
+        assertThrows(StockNotFoundException.class,
+                () -> inventoryService.setStock("seller-2", "ROLE_SELLER", "product-1", 1));
+        verify(stockRepository, never()).save(any());
+    }
+
+    @Test
+    void inventoryMonitoringRequiresAdminAndValidPagination() {
+        assertThrows(ForbiddenException.class, () -> inventoryService.monitor("ROLE_SELLER", null, null, 0, 20));
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.monitor("ROLE_ADMIN", null, -1, 0, 20));
+        assertThrows(IllegalArgumentException.class, () -> inventoryService.monitor("ROLE_ADMIN", null, null, 0, 101));
     }
 
     @Test

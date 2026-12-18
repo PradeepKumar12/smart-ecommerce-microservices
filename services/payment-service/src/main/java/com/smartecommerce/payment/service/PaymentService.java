@@ -13,6 +13,7 @@ import com.smartecommerce.contracts.events.StockReleaseRequested;
 import com.smartecommerce.payment.model.PaymentModels.OrderSnapshot;
 import com.smartecommerce.payment.model.PaymentModels.Payment;
 import com.smartecommerce.payment.model.PaymentModels.PaymentResponse;
+import com.smartecommerce.payment.model.PaymentModels.PaymentPage;
 import com.smartecommerce.payment.model.PaymentModels.Status;
 import com.smartecommerce.payment.repository.PaymentRepository;
 import java.math.BigDecimal;
@@ -162,8 +163,18 @@ public class PaymentService {
         if (!order.customerId().equals(customerId)) {
             throw new PaymentException(PaymentException.Kind.NOT_FOUND, "Payment not found");
         }
+
         return repository.findPaymentForOrder(orderId, false).map(Payment::response).orElseThrow(() ->
                 new PaymentException(PaymentException.Kind.NOT_FOUND, "Payment not found"));
+    }
+
+    @Transactional(readOnly = true)
+    public PaymentPage monitor(String role, Status status, String orderId, int page, int size) {
+        if (!ROLE_ADMIN.equals(role)) forbidden();
+        if (page < 0 || size < 1 || size > 100 || (orderId != null && !validId(orderId))) {
+            badRequest("Invalid payment filter or pagination");
+        }
+        return repository.monitor(status, orderId, page, size);
     }
 
     @Transactional

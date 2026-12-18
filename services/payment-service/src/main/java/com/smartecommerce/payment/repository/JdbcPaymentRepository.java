@@ -8,6 +8,8 @@ import com.smartecommerce.payment.model.PaymentModels.IdempotencyRecord;
 import com.smartecommerce.payment.model.PaymentModels.Payment;
 import com.smartecommerce.payment.model.PaymentModels.PendingOutbox;
 import com.smartecommerce.payment.model.PaymentModels.Status;
+import com.smartecommerce.payment.model.PaymentModels.PaymentMonitor;
+import com.smartecommerce.payment.model.PaymentModels.PaymentPage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -30,6 +32,33 @@ public class JdbcPaymentRepository implements PaymentRepository {
 
     public JdbcPaymentRepository(JdbcTemplate db) {
         this.db = db;
+    }
+
+    @Override
+    public PaymentPage monitor(Status status, String orderId, int page, int size) {
+        List<String> conditions = new java.util.ArrayList<>();
+        List<Object> parameters = new java.util.ArrayList<>();
+        if (status != null) {
+            conditions.add("status=?");
+            parameters.add(status.name());
+        }
+        if (orderId != null) {
+            conditions.add("order_id=?");
+            parameters.add(orderId);
+        }
+        String filter = conditions.isEmpty() ? "" : " WHERE " + String.join(" AND ", conditions);
+        Long count = db.queryForObject("SELECT COUNT(*) FROM payments" + filter, Long.class, parameters.toArray());
+        if (count == null) throw new IllegalStateException("Payment count unavailable");
+        parameters.add(size);
+        parameters.add((long) page * size);
+        List<PaymentMonitor> payments = db.query("SELECT id,order_id,amount,status,created_at,updated_at "
+                        + "FROM payments" + filter + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                (r, n) -> new PaymentMonitor(r.getString("id"), r.getString("order_id"),
+                        r.getBigDecimal("amount"), Status.valueOf(r.getString("status")),
+                        r.getTimestamp("created_at").toInstant(), r.getTimestamp("updated_at").toInstant()),
+                parameters.toArray());
+        return new PaymentPage(payments, page, size, count,
+                (int) Math.min(Integer.MAX_VALUE, (count + size - 1) / size));
     }
 
     @Override

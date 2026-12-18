@@ -67,6 +67,7 @@ class PaymentControllerTest {
                 .andExpect(jsonPath("$.status").value(404));
 
         mvc.perform(post("/api/admin/payments/payment-1/refund")
+                        .header("X-User-Id", "admin-1")
                         .header("X-User-Role", "ROLE_ADMIN")
                         .header("Idempotency-Key", "refund-1")
                         .contentType("application/json").content("{\"reason\":\"\"}"))
@@ -76,12 +77,14 @@ class PaymentControllerTest {
                 eq("refund-1"), any())).thenThrow(
                 new PaymentException(PaymentException.Kind.FORBIDDEN, "Insufficient permissions"));
         mvc.perform(post("/api/admin/payments/payment-1/refund")
+                        .header("X-User-Id", "customer-1")
                         .header("X-User-Role", "ROLE_CUSTOMER")
                         .header("Idempotency-Key", "refund-1")
                         .contentType("application/json").content("{\"reason\":\"requested\"}"))
                 .andExpect(status().isForbidden());
 
         mvc.perform(post("/api/admin/payments/payment-1/refund")
+                        .header("X-User-Id", "admin-1")
                         .header("X-User-Role", "ROLE_ADMIN")
                         .header("Idempotency-Key", "refund-1")
                         .contentType("application/json").content("{"))
@@ -104,5 +107,13 @@ class PaymentControllerTest {
                         .header("Idempotency-Key", "key"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.error").value("Forbidden"));
+    }
+
+    @Test
+    void adminPaymentMonitoringForwardsFilters() throws Exception {
+        mvc.perform(get("/api/admin/payments").header("X-User-Role", "ROLE_ADMIN")
+                        .param("status", "SUCCESS").param("orderId", "order-1"))
+                .andExpect(status().isOk());
+        verify(service).monitor("ROLE_ADMIN", Status.SUCCESS, "order-1", 0, 20);
     }
 }

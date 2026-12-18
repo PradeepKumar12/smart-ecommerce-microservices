@@ -2,6 +2,23 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 10: Seller and Admin APIs
+
+Sellers can view a dashboard, their own order items and sales reports. Admins
+can manage customer and seller account status, moderate products, monitor
+orders, stock, payments and notifications, and view platform sales reports.
+Admin order status changes are limited to confirmed-to-shipped and
+shipped-to-delivered.
+
+The gateway checks account status with auth-user-service on authenticated
+requests; an unavailable auth service makes those requests fail closed. Seller
+product visibility follows status events asynchronously, so monitor the
+product-service dead-letter topic and consumer lag. A previously issued token
+can work again after re-enabling the account if it has not expired.
+The dashboard calls inventory through the gateway using
+`ORDER_INVENTORY_GATEWAY_URL` (default `http://localhost:8080`). See
+[API documentation](docs/api-documentation.md) for routes and filters.
+
 ## Phase 9: Saga Reliability
 
 Order, inventory and payment services coordinate through transactional

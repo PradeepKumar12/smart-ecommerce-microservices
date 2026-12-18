@@ -1,6 +1,7 @@
 package com.smartecommerce.auth.api;
 
 import com.smartecommerce.auth.user.DuplicateEmailException;
+import com.smartecommerce.auth.user.AccountConflictException;
 import com.smartecommerce.auth.user.ResourceNotFoundException;
 import com.smartecommerce.contracts.CommonErrorResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.time.Instant;
 import java.util.stream.Collectors;
@@ -32,6 +34,24 @@ public class ApiExceptionHandler {
             HttpServletRequest request) {
         return response(HttpStatus.CONFLICT, "Conflict",
                 exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccountConflictException.class)
+    ResponseEntity<CommonErrorResponse> handleConflict(AccountConflictException exception,
+                                                        HttpServletRequest request) {
+        return response(HttpStatus.CONFLICT, "Conflict", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<CommonErrorResponse> handleBadRequest(IllegalArgumentException exception,
+                                                          HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "Bad Request", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<CommonErrorResponse> handleInvalidParameter(MethodArgumentTypeMismatchException exception,
+                                                                HttpServletRequest request) {
+        return response(HttpStatus.BAD_REQUEST, "Bad Request", "Invalid request parameter", request);
     }
 
     @ExceptionHandler(ResourceNotFoundException.class)
