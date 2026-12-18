@@ -95,6 +95,8 @@ class OrderServiceTest {
                 assertThrows(OrderException.class, () -> service.cancel("customer", "order", null)).kind());
         service.advance("order", Status.DELIVERED, null);
         verify(repo).status("order", Status.DELIVERED);
+        verify(repo).outbox(anyString(), eq("order"), eq(EventTypes.ORDER_STATUS_CHANGED),
+                eq("ecommerce.orders"), contains("\"status\":\"DELIVERED\""));
         assertThrows(OrderException.class, () -> service.advance("order", Status.CONFIRMED, null));
     }
 

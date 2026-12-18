@@ -7,3 +7,4 @@
 | Managed MySQL | Hosted database operations | MySQL Community in Docker | Pricing and licensing may change |
 | Managed Kubernetes | Hosted cluster operations | kind or minikube | Pricing and licensing may change |
 | Hosted payment processor | Accepting and processing customer payments | Deterministic local payment simulator; no external payment calls | Verify pricing yourself before any future provider selection |
+| Hosted email delivery provider | Sending transactional emails | Store simulated notification records locally; no emails are sent | Verify pricing yourself before any future provider selection |

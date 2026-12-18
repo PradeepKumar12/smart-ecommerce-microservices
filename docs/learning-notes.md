@@ -65,3 +65,10 @@ cent allocation has deterministic remainders and seller refund caps.
   atomically; Kafka delivery is retried and may be at least once.
 - A prefix-based deterministic simulator makes success/failure paths testable
   without network calls, real payment credentials, or external services.
+## Notification consumer
+
+The notification service records a processed event ID and a fixed-template
+notification in the same transaction. An order-to-customer projection avoids
+cross-service database access. A bounded retry and dead-letter topic isolate
+notification failures from producers; dead-letter messages require monitoring
+and controlled replay after the cause has been fixed.
