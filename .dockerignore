@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.env
+.env.*
+**/target
+**/node_modules
+**/dist
+**/*.log
+frontend
+docs
+database
+deploy
+scripts
