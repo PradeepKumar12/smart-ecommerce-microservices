@@ -1,6 +1,7 @@
 package com.smartecommerce.product.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -26,7 +27,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @SpringBootTest
 @Testcontainers(disabledWithoutDocker = true)
-class ProductRepositoryTest {
+@Tag("Layer1")
+class ProductRepositoryL1Test {
 
     @Container
     static MySQLContainer<?> mysql = new MySQLContainer<>("mysql:8.4")

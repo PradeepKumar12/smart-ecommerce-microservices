@@ -21,6 +21,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,7 +36,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
         "spring.kafka.listener.auto-startup=false",
         "outbox.enabled=false"
 })
-class PaymentMySqlConcurrencyTest {
+@Tag("Layer1")
+class PaymentMySqlL1Test {
     private static final String ORDER = "order-1";
     private static final String CUSTOMER = "customer-1";
     private static final UUID CORRELATION = UUID.randomUUID();

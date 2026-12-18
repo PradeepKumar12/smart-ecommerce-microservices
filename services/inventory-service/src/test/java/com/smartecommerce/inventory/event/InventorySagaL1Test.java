@@ -1,12 +1,13 @@
-package com.smartecommerce.notification;
+package com.smartecommerce.inventory.event;
 
 import com.smartecommerce.contracts.EventEnvelope;
 import com.smartecommerce.contracts.EventTypes;
 import com.smartecommerce.contracts.TopicConstants;
+import com.smartecommerce.contracts.events.OrderItem;
 import com.smartecommerce.contracts.events.OrderPlaced;
-import com.smartecommerce.contracts.events.OrderStatusChanged;
-import com.smartecommerce.contracts.events.PaymentRefunded;
-import com.smartecommerce.contracts.events.PaymentSucceeded;
+import com.smartecommerce.contracts.events.ProductCreated;
+import com.smartecommerce.contracts.events.StockReleaseRequested;
+import com.smartecommerce.inventory.service.InventoryService;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,9 +38,10 @@ import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.json.JsonMapper;
 import static org.junit.jupiter.api.Assertions.*;
 
-@SpringBootTest(properties = {"notification.retry.interval-ms=100", "notification.retry.attempts=1"})
 @Testcontainers(disabledWithoutDocker = true)
-class NotificationKafkaIntegrationTest {
+@SpringBootTest(properties = {"saga.retry.interval-ms=100", "saga.retry.attempts=1"})
+@Tag("Layer1")
+class InventorySagaL1Test {
     @Container static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.4");
     @Container static final KafkaContainer KAFKA =
             new KafkaContainer(DockerImageName.parse("apache/kafka-native:3.9.1"));
@@ -51,79 +54,78 @@ class NotificationKafkaIntegrationTest {
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     }
 
-    @Autowired KafkaTemplate<String, String> kafka;
     @Autowired JdbcTemplate db;
+    @Autowired KafkaTemplate<String, String> kafka;
     @Autowired JsonMapper json;
+    @Autowired InventoryService inventory;
 
     @Test
-    void consumesAndDeduplicatesOrderAndPaymentEvents() throws Exception {
+    void duplicateEventsAndReleaseBeforeOrderAreSafe() throws Exception {
+        String product = UUID.randomUUID().toString();
         String order = UUID.randomUUID().toString();
-        String customer = UUID.randomUUID().toString();
-        var placed = envelope(EventTypes.ORDER_PLACED,
-                new OrderPlaced(order, customer, new BigDecimal("10.00"), List.of()));
+        var productEvent = event(EventTypes.PRODUCT_CREATED,
+                new ProductCreated(product, "seller", "Product", BigDecimal.ONE));
+        send(TopicConstants.PRODUCTS_TOPIC, product, productEvent);
+        send(TopicConstants.PRODUCTS_TOPIC, product, productEvent);
+        await(() -> count("SELECT COUNT(*) FROM stock WHERE product_id=?", product) == 1);
+        inventory.setStock("admin", "ROLE_ADMIN", product, 5);
+        var release = event(EventTypes.STOCK_RELEASE_REQUESTED,
+                new StockReleaseRequested(order, "ORDER_CANCELLED"));
+        send(TopicConstants.PAYMENTS_TOPIC, order, release);
+        await(() -> count("SELECT COUNT(*) FROM processed_events WHERE event_id=?",
+                release.eventId().toString()) == 1);
+        var placed = event(EventTypes.ORDER_PLACED,
+                new OrderPlaced(order, "customer", BigDecimal.ONE, List.of(new OrderItem(product, 2))));
         send(TopicConstants.ORDERS_TOPIC, order, placed);
         send(TopicConstants.ORDERS_TOPIC, order, placed);
-        await(() -> count(order) == 1);
-        var paid = envelope(EventTypes.PAYMENT_SUCCEEDED,
-                new PaymentSucceeded("payment", order, new BigDecimal("10.00")));
-        var refund = envelope(EventTypes.PAYMENT_REFUNDED,
-                new PaymentRefunded("payment", order, new BigDecimal("10.00"), "token=do-not-copy"));
-        send(TopicConstants.PAYMENTS_TOPIC, order, paid);
-        send(TopicConstants.PAYMENTS_TOPIC, order, refund);
-        send(TopicConstants.PAYMENTS_TOPIC, order, refund);
-        send(TopicConstants.ORDERS_TOPIC, order, envelope(EventTypes.ORDER_STATUS_CHANGED,
-                new OrderStatusChanged(order, customer, "SHIPPED")));
-        await(() -> count(order) == 4);
-        assertEquals(4, db.queryForObject("SELECT COUNT(*) FROM notifications WHERE related_id=? AND recipient=?",
-                Integer.class, order, customer));
-        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM notifications WHERE related_id=? AND body LIKE '%token%'",
-                Integer.class, order));
+        await(() -> count("SELECT COUNT(*) FROM processed_events WHERE event_id=?",
+                placed.eventId().toString()) == 1);
+        assertEquals(0, count("SELECT COUNT(*) FROM reservation WHERE order_id=?", order));
+        assertEquals(5, db.queryForObject("SELECT available_quantity FROM stock WHERE product_id=?",
+                Integer.class, product));
     }
 
     @Test
-    void failedMessageGoesToDeadLetterAndNextMessageIsProcessed() throws Exception {
-        String dlt = TopicConstants.ORDERS_TOPIC + ".notification-dlt";
+    void badEventReachesDeadLetterAndDoesNotBlockNextEvent() throws Exception {
+        String dlt = TopicConstants.PRODUCTS_TOPIC + ".inventory-service-dlt";
         try (AdminClient admin = AdminClient.create(Map.of("bootstrap.servers", KAFKA.getBootstrapServers()))) {
             admin.createTopics(List.of(new NewTopic(dlt, 1, (short) 1))).all().get(15, TimeUnit.SECONDS);
         }
         Properties props = new Properties();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-        props.put(ConsumerConfig.GROUP_ID_CONFIG, "notification-dlt-test-" + UUID.randomUUID());
+        props.put(ConsumerConfig.GROUP_ID_CONFIG, "inventory-dlt-test-" + UUID.randomUUID());
         props.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
         props.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
         props.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
-        String order = UUID.randomUUID().toString();
-        String customer = UUID.randomUUID().toString();
-        var bad = envelope(EventTypes.ORDER_STATUS_CHANGED, new OrderStatusChanged(order, customer, "UNKNOWN"));
+        String product = UUID.randomUUID().toString();
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props)) {
             consumer.subscribe(List.of(dlt));
-            send(TopicConstants.ORDERS_TOPIC, order, bad);
-            send(TopicConstants.ORDERS_TOPIC, order, envelope(EventTypes.ORDER_PLACED,
-                    new OrderPlaced(order, customer, new BigDecimal("1.00"), List.of())));
+            kafka.send(TopicConstants.PRODUCTS_TOPIC, product, "invalid-json").get(10, TimeUnit.SECONDS);
+            send(TopicConstants.PRODUCTS_TOPIC, product, event(EventTypes.PRODUCT_CREATED,
+                    new ProductCreated(product, "seller", "Product", BigDecimal.ONE)));
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(45);
             boolean found = false;
             while (System.nanoTime() < deadline && !found) {
                 for (var record : consumer.poll(Duration.ofMillis(500))) {
-                    if (record.value().contains(bad.eventId().toString())) found = true;
+                    if ("invalid-json".equals(record.value())) found = true;
                 }
             }
-            assertTrue(found, "Failed event should reach the dead-letter topic");
-            await(() -> count(order) == 1);
-            assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM processed_events WHERE event_id=?",
-                    Integer.class, bad.eventId().toString()));
+            assertTrue(found, "Failed record must reach the dead-letter topic");
+            await(() -> count("SELECT COUNT(*) FROM stock WHERE product_id=?", product) == 1);
         }
     }
 
-    private int count(String order) {
-        Integer value = db.queryForObject("SELECT COUNT(*) FROM notifications WHERE related_id=?", Integer.class, order);
-        return value == null ? 0 : value;
+    private int count(String sql, String id) {
+        Integer value = db.queryForObject(sql, Integer.class, id);
+        if (value == null) throw new IllegalStateException("Count unavailable");
+        return value;
     }
 
-    private void send(String topic, String key, Object event) throws Exception {
-        kafka.send(topic, key, json.writeValueAsString(event)).get(10, TimeUnit.SECONDS);
+    private void send(String topic, String key, Object payload) throws Exception {
+        kafka.send(topic, key, json.writeValueAsString(payload)).get(10, TimeUnit.SECONDS);
     }
 
-    private static <T> EventEnvelope<T> envelope(String type, T payload) {
+    private static <T> EventEnvelope<T> event(String type, T payload) {
         return new EventEnvelope<>(UUID.randomUUID(), type, Instant.now(), UUID.randomUUID(), 1, payload);
     }
 
@@ -133,6 +135,6 @@ class NotificationKafkaIntegrationTest {
             if (condition.getAsBoolean()) return;
             Thread.sleep(100);
         }
-        fail("Timed out waiting for notification");
+        fail("Timed out waiting for inventory event");
     }
 }

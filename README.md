@@ -2,6 +2,22 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 12: Integration Testing
+
+The repository includes real MySQL/Kafka Testcontainers tests and a gateway
+journey for checkout, simulated payments, notifications, refunds, inventory
+sagas, seller reports, concurrency and authorization. Run the suite only when
+Docker is available:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .github\integration-tests\run-layer1-tests.ps1
+```
+
+See [integration testing](docs/integration-testing.md) for Bash and Windows
+commands, prerequisites, coverage and execution results. The tests preserve
+Compose volumes and create unique test records. No cloud services or real
+payment provider are used.
+
 ## Phase 11: Frontend
 
 The React and TypeScript frontend provides customer shopping and order tracking,
