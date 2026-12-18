@@ -48,10 +48,12 @@ from `ecommerce.payments`, with processed IDs committed atomically with order
 updates and refund allocations. A success must match the order total; a refund
 must match the recorded payment and fit the remaining balance.
 
-Payment producers should key events by order ID and publish success before its
+Payment producers key events by order ID and publish success before its
 refunds. Failed event processing retries indefinitely and can block its Kafka
-partition until the underlying issue is corrected. No payment producer exists
-yet, and inventory/payment saga coordination is not implemented in this phase.
+partition until the underlying issue is corrected. Payment-service outbox
+sequence numbers preserve this order for a given order. Inventory/payment saga
+coordination beyond gating payment on all `StockReserved` events is not
+implemented in this phase.
 
 | Event | Version | Topic | Producer | Consumers | Payload |
 |---|---:|---|---|---|---|
@@ -64,8 +66,19 @@ yet, and inventory/payment saga coordination is not implemented in this phase.
 | OrderConfirmed | 1 | ecommerce.orders | order-service | notification-service | orderId, customerId |
 | OrderCancelled | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, reason |
 | PaymentSucceeded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount |
-| PaymentFailed | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount, reason |
+| PaymentFailed | 1 | ecommerce.payments | payment-service | inventory-service, notification-service | paymentId, orderId, amount, reason |
 | PaymentRefunded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount, reason |
+
+## Phase 7 Implementation
+
+The payment service stores `OrderPlaced` owner/amount snapshots, applies
+`OrderCancelled`, and tracks matching `StockReserved` records before accepting
+an initiation request. Cancelled orders cannot be charged. A payment's amount
+is always copied from the order event. Payment writes,
+idempotency response snapshots, and version-1 payment event envelopes commit
+with the outbox row. A per-order database lock serializes retries, refunds and
+duplicate requests. The configured local simulator deterministically fails
+Idempotency-Key values with a configured prefix; no real processor is invoked.
 
 ## Example: PaymentSucceeded
 

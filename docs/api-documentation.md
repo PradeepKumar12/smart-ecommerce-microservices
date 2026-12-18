@@ -127,3 +127,31 @@ order removes it from sales; it does not initiate a payment refund.
 Sales expose sold quantity, distinct order count, gross, refunds, and net.
 Daily/monthly buckets are based on the order's UTC creation date, not the
 payment or refund date. Only paid, non-cancelled orders contribute.
+
+## Payment Service
+
+Payment endpoints are routed through the gateway. The gateway strips client
+identity headers and supplies trusted `X-User-Id` and `X-User-Role` headers.
+The service uses the `OrderPlaced` snapshot for amount and ownership and
+requires matching `StockReserved` events for all distinct order products before
+charging. The client cannot provide or override the amount.
+Orders marked cancelled by `OrderCancelled` are not payable.
+
+| Method and path | Behavior |
+|---|---|
+| `POST /api/payments/orders/{orderId}` | Customer initiates payment; requires `Idempotency-Key` |
+| `POST /api/payments/orders/{orderId}/retry` | Customer retries a failed payment with a new idempotency key |
+| `GET /api/payments/orders/{orderId}` | Customer reads only their own payment |
+| `POST /api/admin/payments/{paymentId}/refund` | Admin refunds a successful payment; requires key and `{"reason":"..."}` |
+
+Same order/key/operation repeats return the original response snapshot. Reusing
+a key for a different operation returns 409. An owner mismatch is concealed
+with 404. Missing reservations and invalid state transitions return 409;
+missing/invalid headers or request fields return 400.
+The Phase 9 failure/release/re-reservation saga is not implemented yet; retries
+do not themselves request a new stock reservation.
+
+Simulation is deterministic and local: keys beginning with
+`PAYMENT_SIMULATION_FAIL_KEY_PREFIX` (default `fail-`) fail with reason
+`SIMULATION_RULE_MATCHED`; set the prefix to an empty value to disable forced
+failures. This is a test-only simulation, not a payment provider.

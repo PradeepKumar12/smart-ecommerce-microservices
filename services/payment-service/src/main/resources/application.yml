@@ -1,0 +1,40 @@
+server:
+  port: ${PAYMENT_SERVICE_PORT:8085}
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: ${PAYMENT_DB_URL:jdbc:mysql://localhost:3306/payment_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    username: ${PAYMENT_DB_USERNAME:root}
+    password: ${PAYMENT_DB_PASSWORD:}
+  flyway:
+    enabled: true
+  jdbc:
+    template:
+      fetch-size: 100
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: payment-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+    listener:
+      ack-mode: record
+payment:
+  simulation:
+    fail-key-prefix: ${PAYMENT_SIMULATION_FAIL_KEY_PREFIX:fail-}
+outbox:
+  enabled: ${PAYMENT_OUTBOX_ENABLED:true}
+  publish-delay-ms: ${OUTBOX_PUBLISH_DELAY_MS:1000}
+  send-timeout-ms: ${OUTBOX_SEND_TIMEOUT_MS:5000}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

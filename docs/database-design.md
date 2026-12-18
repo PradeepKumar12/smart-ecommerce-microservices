@@ -58,3 +58,24 @@ deterministic order. Thus repeated partial refunds cannot over-refund a
 seller, and all allocated cents sum to the event amount. Refunds exceeding
 the remaining order balance are rejected. This allocation is a reporting
 policy, not evidence that a specific seller's items were actually returned.
+
+## Payment Service
+
+The payment service owns `payment_db`. Its Flyway migration creates:
+
+- `payment_orders` and `payment_order_items`: immutable owner, amount and
+  expected-product snapshots obtained from `OrderPlaced`, plus cancellation
+  state projected from `OrderCancelled`
+- `stock_reservations`: distinct inventory confirmations, matched by product
+  and quantity; payment is enabled only when every expected item is reserved
+- `payments`: one current payment per order, with
+  `PENDING`/`SUCCESS`/`FAILED`/`REFUNDED` status and the latest idempotency key
+- `payment_idempotency`: unique `(order_id, idempotency_key)` response snapshots
+  retained through retries/refunds
+- `processed_events`: duplicate event guard for order/inventory Kafka inputs
+- `outbox_events`: transactional version-1 payment event envelopes, ordered per
+  order and published at least once
+
+Payment operations lock the local order snapshot before checking ownership,
+stock readiness, and payment state. The order's amount is `DECIMAL(19,2)`;
+there are no cross-service foreign keys or database reads.

@@ -22,3 +22,13 @@
 - Why is an order-level partial refund insufficient to identify seller revenue?
 - Why must an outbox publisher tolerate duplicate Kafka delivery?
 - How does a locked cart prevent simultaneous duplicate checkouts?
+
+## Phase 7
+
+- Why should a payment service never trust an amount supplied by the browser?
+- How does a unique idempotency key plus a per-order row lock handle concurrent
+  duplicate requests?
+- Why retain the response associated with an old key after retrying a failed
+  payment?
+- How does the transactional outbox avoid recording a payment result without
+  its corresponding Kafka event?

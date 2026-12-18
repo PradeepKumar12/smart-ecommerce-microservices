@@ -48,3 +48,20 @@ The quote client applies connection and request timeouts and parses prices as
 outbox entry, in the same transaction that clears the cart. Payment event IDs
 are stored transactionally to prevent duplicate sales/refunds. A proportional
 cent allocation has deterministic remainders and seller refund caps.
+
+## Phase 7
+
+- Payment amounts and customer ownership come from the durable `OrderPlaced`
+  event projection, never from a payment request body.
+- `StockReserved` can contain one event per product, so the service tracks
+  unique order/product pairs and waits until every order item is reserved.
+- The order cancellation projection prevents a delayed payment request from
+  charging an order already cancelled in the order service.
+- A row lock on the local order snapshot serializes concurrent idempotent
+  requests and retry/refund state transitions.
+- A separate idempotency ledger preserves the original response even as a
+  failed payment is retried using a different key.
+- The database update, idempotency response, and payment outbox event commit
+  atomically; Kafka delivery is retried and may be at least once.
+- A prefix-based deterministic simulator makes success/failure paths testable
+  without network calls, real payment credentials, or external services.
