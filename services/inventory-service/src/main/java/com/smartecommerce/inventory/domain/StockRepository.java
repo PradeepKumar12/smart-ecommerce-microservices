@@ -21,7 +21,8 @@ public interface StockRepository extends JpaRepository<StockEntity, String> {
     List<StockEntity> findAllByAvailableQuantityLessThanEqual(int threshold);
 
     @Modifying
-    @Query("update StockEntity s set s.availableQuantity = s.availableQuantity + :quantity, s.updatedAt = :now where s.productId = :productId")
+    @Query("update StockEntity s set s.availableQuantity = s.availableQuantity + :quantity, s.updatedAt = :now, "
+            + "s.version = s.version + 1 where s.productId = :productId")
     int addAvailableQuantity(@Param("productId") String productId,
                              @Param("quantity") int quantity,
                              @Param("now") java.time.Instant now);

@@ -48,6 +48,11 @@ public final class ProductCatalogClient {
     }
 
     public ProductQuote getActiveProduct(String productId) {
+        return getActiveProduct(productId, UUID.randomUUID());
+    }
+
+    public ProductQuote getActiveProduct(String productId, UUID correlationId) {
+        if (correlationId == null) throw new IllegalArgumentException("Correlation ID is required");
         final String normalizedId;
         try {
             normalizedId = UUID.fromString(productId).toString();
@@ -56,6 +61,7 @@ public final class ProductCatalogClient {
         }
         HttpRequest request = HttpRequest.newBuilder(baseUri.resolve("/api/products/" + normalizedId))
                 .timeout(requestTimeout)
+                .header("X-Correlation-Id", correlationId.toString())
                 .GET()
                 .build();
         final HttpResponse<String> response;

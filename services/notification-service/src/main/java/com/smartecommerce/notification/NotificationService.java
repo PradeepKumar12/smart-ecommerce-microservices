@@ -5,9 +5,12 @@ import com.smartecommerce.contracts.EventTypes;
 import com.smartecommerce.notification.NotificationRepository.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class NotificationService {
+    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
     private final NotificationRepository repository;
 
     public NotificationService(NotificationRepository repository) {
@@ -21,6 +24,7 @@ public class NotificationService {
                 || event.payload() == null) {
             throw new IllegalArgumentException("Invalid notification event envelope");
         }
+        log.info("Processing notification event {} correlationId={}", event.eventType(), event.correlationId());
         identifier(orderId);
         if (customerId != null) identifier(customerId);
         Template template = template(event.eventType(), status);

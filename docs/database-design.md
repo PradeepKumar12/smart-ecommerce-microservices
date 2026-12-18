@@ -35,6 +35,9 @@ The inventory service owns the `inventory_db` schema.
 
 Reservation updates use pessimistic locking and keep an order's stock changes
 atomic. The service never joins or reads product, auth or order service tables.
+`inventory_order_state` serializes reservations and release intent per order,
+preventing late reservations after release. Inventory outbox events created by
+the saga use per-order sequences to preserve publication order.
 
 ## Order Service
 

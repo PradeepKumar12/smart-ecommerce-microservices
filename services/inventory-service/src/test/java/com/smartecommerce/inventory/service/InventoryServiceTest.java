@@ -10,6 +10,8 @@ import com.smartecommerce.inventory.domain.ReservationRepository;
 import com.smartecommerce.inventory.domain.StockEntity;
 import com.smartecommerce.inventory.domain.StockMovementRepository;
 import com.smartecommerce.inventory.domain.StockRepository;
+import com.smartecommerce.inventory.domain.InventoryOrderState;
+import com.smartecommerce.inventory.domain.InventoryOrderStateRepository;
 import com.smartecommerce.inventory.outbox.OutboxRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +36,7 @@ class InventoryServiceTest {
     private StockMovementRepository movementRepository;
     private ProcessedEventRepository processedEventRepository;
     private OutboxRepository outboxRepository;
+    private InventoryOrderStateRepository orderStates;
     private InventoryService inventoryService;
 
     @BeforeEach
@@ -43,9 +46,12 @@ class InventoryServiceTest {
         movementRepository = mock(StockMovementRepository.class);
         processedEventRepository = mock(ProcessedEventRepository.class);
         outboxRepository = mock(OutboxRepository.class);
+        orderStates = mock(InventoryOrderStateRepository.class);
+        when(orderStates.lockByOrderId(any())).thenAnswer(invocation ->
+                Optional.of(mock(InventoryOrderState.class)));
         inventoryService = new InventoryService(
                 stockRepository, reservationRepository, movementRepository,
-                processedEventRepository, outboxRepository,
+                processedEventRepository, orderStates, outboxRepository,
                 JsonMapper.builder().build(), 5);
     }
 
@@ -53,10 +59,20 @@ class InventoryServiceTest {
     void productCreatedCreatesStockOnce() {
         when(stockRepository.findByProductId("product-1")).thenReturn(Optional.empty());
 
-        inventoryService.createStock(new ProductCreated(
+        inventoryService.createStock("event-product", "ProductCreated", new ProductCreated(
                 "product-1", "seller-1", "Keyboard", new BigDecimal("25.00")));
 
+        verify(processedEventRepository).save(any());
         verify(stockRepository).save(any(StockEntity.class));
+    }
+
+    @Test
+    void duplicateProductEventDoesNotCreateStockAgain() {
+        when(processedEventRepository.existsById("event-product")).thenReturn(true);
+        inventoryService.createStock("event-product", "ProductCreated",
+                new ProductCreated("product-1", "seller-1", "Keyboard", new BigDecimal("25.00")));
+        verify(stockRepository, never()).findByProductId(any());
+        verify(stockRepository, never()).save(any());
     }
 
     @Test
@@ -71,6 +87,18 @@ class InventoryServiceTest {
 
         verify(stockRepository, never()).findByProductIdForUpdate(any());
         verify(outboxRepository, never()).save(any());
+    }
+
+    @Test
+    void releaseBeforeOrderPreventsLateReservation() {
+        InventoryOrderState released = mock(InventoryOrderState.class);
+        when(released.isReleaseRequested()).thenReturn(true);
+        when(orderStates.lockByOrderId("order-late")).thenReturn(Optional.of(released));
+        inventoryService.reserve("event-late", UUID.randomUUID(), "OrderPlaced",
+                new OrderPlaced("order-late", "customer-1", new BigDecimal("25.00"),
+                        List.of(new OrderItem("product-1", 1))));
+        verify(stockRepository, never()).findByProductIdForUpdate(any());
+        verify(reservationRepository, never()).save(any());
     }
 
     @Test
@@ -98,6 +126,7 @@ class InventoryServiceTest {
         when(processedEventRepository.existsById("event-3")).thenReturn(false);
         when(reservationRepository.findByOrderIdAndStatus("order-3", "RESERVED"))
                 .thenReturn(List.of(reservation));
+        when(stockRepository.addAvailableQuantity(eq("product-1"), eq(3), any())).thenReturn(1);
 
         inventoryService.release(
                 "event-3", "PaymentFailed", "order-3",

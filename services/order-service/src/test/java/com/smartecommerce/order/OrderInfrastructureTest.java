@@ -5,6 +5,7 @@ import com.smartecommerce.contracts.EventTypes;
 import com.smartecommerce.contracts.TopicConstants;
 import com.smartecommerce.contracts.events.PaymentRefunded;
 import com.smartecommerce.contracts.events.PaymentSucceeded;
+import com.smartecommerce.contracts.events.StockReservationFailed;
 import com.smartecommerce.order.model.OrderModels.Order;
 import com.smartecommerce.order.model.OrderModels.Status;
 import com.smartecommerce.order.product.ProductCatalogClient;
@@ -12,6 +13,7 @@ import com.smartecommerce.order.product.ProductQuote;
 import com.smartecommerce.order.service.OrderService;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
@@ -67,9 +69,9 @@ class OrderInfrastructureTest {
         db.update("DELETE FROM cart_items");
         db.update("DELETE FROM carts");
         reset(catalog);
-        when(catalog.getActiveProduct(PRODUCT_A)).thenReturn(
+        when(catalog.getActiveProduct(eq(PRODUCT_A), any())).thenReturn(
                 new ProductQuote(PRODUCT_A, "seller-a", "A", new BigDecimal("1.00")));
-        when(catalog.getActiveProduct(PRODUCT_B)).thenReturn(
+        when(catalog.getActiveProduct(eq(PRODUCT_B), any())).thenReturn(
                 new ProductQuote(PRODUCT_B, "seller-b", "B", new BigDecimal("2.00")));
     }
 
@@ -119,6 +121,37 @@ class OrderInfrastructureTest {
         service.cancel("customer", order.id(), null);
         assertEquals(0, service.sales("seller-a").totalOrders());
         assertEquals(0, service.sales("seller-b").totalOrders());
+    }
+
+    @Test
+    void kafkaReservationFailureCancelsOrderOnce() throws Exception {
+        service.add("customer", PRODUCT_A, 1);
+        Order order = service.checkout("customer", null);
+        var failure = new EventEnvelope<>(UUID.randomUUID(), EventTypes.STOCK_RESERVATION_FAILED,
+                Instant.now(), UUID.randomUUID(), 1,
+                new StockReservationFailed(order.id(), PRODUCT_A, 1, "Insufficient stock"));
+        String payload = json.writeValueAsString(failure);
+        kafka.send(TopicConstants.INVENTORY_TOPIC, order.id(), payload).get(10, TimeUnit.SECONDS);
+        kafka.send(TopicConstants.INVENTORY_TOPIC, order.id(), payload).get(10, TimeUnit.SECONDS);
+        await(() -> service.details("customer", order.id()).status() == Status.CANCELLED);
+        await(() -> db.queryForObject("SELECT COUNT(*) FROM processed_events WHERE event_id=?",
+                Integer.class, failure.eventId().toString()) == 1);
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE aggregate_id=? AND event_type=?",
+                Integer.class, order.id(), EventTypes.ORDER_CANCELLED));
+    }
+
+    @Test
+    void expiredPendingOrderIsCancelledOnce() {
+        service.add("customer", PRODUCT_A, 1);
+        UUID correlation = UUID.randomUUID();
+        Order order = service.checkout("customer", correlation.toString());
+        db.update("UPDATE orders SET created_at=UTC_TIMESTAMP(6) - INTERVAL 1 HOUR WHERE id=?", order.id());
+        service.cancelExpired(Duration.ofMinutes(15));
+        service.cancelExpired(Duration.ofMinutes(15));
+        assertEquals(Status.CANCELLED, service.details("customer", order.id()).status());
+        assertEquals(1, db.queryForObject("SELECT COUNT(*) FROM outbox_events WHERE aggregate_id=? AND event_type=? "
+                        + "AND payload LIKE ?", Integer.class, order.id(), EventTypes.ORDER_CANCELLED,
+                "%" + correlation + "%"));
     }
 
     @Test

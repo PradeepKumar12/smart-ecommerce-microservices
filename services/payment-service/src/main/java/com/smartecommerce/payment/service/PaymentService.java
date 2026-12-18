@@ -9,6 +9,7 @@ import com.smartecommerce.contracts.events.PaymentFailed;
 import com.smartecommerce.contracts.events.PaymentRefunded;
 import com.smartecommerce.contracts.events.PaymentSucceeded;
 import com.smartecommerce.contracts.events.StockReserved;
+import com.smartecommerce.contracts.events.StockReleaseRequested;
 import com.smartecommerce.payment.model.PaymentModels.OrderSnapshot;
 import com.smartecommerce.payment.model.PaymentModels.Payment;
 import com.smartecommerce.payment.model.PaymentModels.PaymentResponse;
@@ -22,9 +23,12 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class PaymentService {
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final BigDecimal MAX_MONEY = new BigDecimal("99999999999999999.99");
     private static final String ROLE_CUSTOMER = "ROLE_CUSTOMER";
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
@@ -83,7 +87,29 @@ public class PaymentService {
             throw new IllegalArgumentException("Invalid order cancellation event");
         }
         if (!repository.markProcessed(event.eventId().toString(), event.eventType())) return;
+        repository.findOrder(order.orderId(), true).orElseThrow(() ->
+                new IllegalStateException("Cancellation refers to unknown order"));
         repository.markOrderCancelled(order);
+        var existing = repository.findPaymentForOrder(order.orderId(), true);
+        if (existing.isPresent()) {
+            Payment payment = existing.get();
+            if (payment.status() == Status.PENDING) {
+                throw new IllegalStateException("Cancellation encountered a pending payment");
+            }
+            if (payment.status() == Status.SUCCESS) {
+                Payment refunded = payment.withStatus(Status.REFUNDED,
+                        payment.idempotencyKey(), null, Instant.now());
+                repository.savePayment(refunded);
+                EventEnvelope<PaymentRefunded> refund = envelope(EventTypes.PAYMENT_REFUNDED, event.correlationId(),
+                        new PaymentRefunded(refunded.id(), refunded.orderId(), refunded.amount(), "ORDER_CANCELLED"));
+                repository.appendOutbox(refund.eventId().toString(), refund.eventType(),
+                        refunded.orderId(), json.writeValueAsString(refund));
+            }
+        }
+        EventEnvelope<StockReleaseRequested> release = envelope(EventTypes.STOCK_RELEASE_REQUESTED,
+                event.correlationId(), new StockReleaseRequested(order.orderId(), "ORDER_CANCELLED"));
+        repository.appendOutbox(release.eventId().toString(), release.eventType(),
+                order.orderId(), json.writeValueAsString(release));
     }
 
     @Transactional
@@ -218,8 +244,9 @@ public class PaymentService {
     }
 
     private <T> EventEnvelope<T> envelope(String type, UUID correlationId, T payload) {
-        return new EventEnvelope<>(UUID.randomUUID(), type, Instant.now(),
-                correlationId == null ? UUID.randomUUID() : correlationId, 1, payload);
+        UUID correlation = correlationId == null ? UUID.randomUUID() : correlationId;
+        log.info("Recording payment event {} correlationId={}", type, correlation);
+        return new EventEnvelope<>(UUID.randomUUID(), type, Instant.now(), correlation, 1, payload);
     }
 
     private static void validateEnvelope(EventEnvelope<?> event, String expectedType) {

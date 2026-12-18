@@ -19,6 +19,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class OrderRepository {
+    public record ExpiredOrder(String id, String correlationId) {}
     private final JdbcTemplate db;
     private final OrderHeaderJpaRepository headers;
 
@@ -66,6 +67,17 @@ public class OrderRepository {
                     UUID.randomUUID().toString(), order.id(), item.productId(), item.productName(),
                     item.sellerId(), item.unitPrice(), item.quantity(), item.lineTotal());
         }
+    }
+
+    public void setCorrelation(String id, UUID correlation) {
+        db.update("UPDATE orders SET saga_correlation_id=? WHERE id=?", correlation.toString(), id);
+    }
+
+    public List<ExpiredOrder> lockExpiredPending(Instant cutoff, int limit) {
+        return db.query("SELECT id,saga_correlation_id FROM orders WHERE status='PENDING' AND created_at<? "
+                        + "ORDER BY created_at,id LIMIT ? FOR UPDATE SKIP LOCKED",
+                (r, n) -> new ExpiredOrder(r.getString(1), r.getString(2)),
+                java.sql.Timestamp.from(cutoff), limit);
     }
 
     public Optional<Order> find(String id, boolean lock) {

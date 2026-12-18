@@ -4,9 +4,15 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Component
 public class OutboxPublisher {
+    private static final Logger log = LoggerFactory.getLogger(OutboxPublisher.class);
 
     private final OutboxRepository outboxRepository;
     private final KafkaTemplate<String, String> kafkaTemplate;
@@ -23,13 +29,18 @@ public class OutboxPublisher {
         for (OutboxEntity event :
                 outboxRepository.findTop50ByStatusOrderByCreatedAtAsc("PENDING")) {
             event.incrementAttempts();
-            kafkaTemplate.send(event.getTopic(), event.getPayload())
-                    .whenComplete((result, error) -> {
-                        if (error == null) {
-                            event.markPublished();
-                        }
-                        outboxRepository.save(event);
-                    });
+            try {
+                kafkaTemplate.send(event.getTopic(), event.getPayload()).get(5, TimeUnit.SECONDS);
+                event.markPublished();
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Product outbox publication interrupted", exception);
+            } catch (ExecutionException | TimeoutException | org.apache.kafka.common.KafkaException exception) {
+                log.warn("Product outbox publication failed; will retry", exception);
+                outboxRepository.save(event);
+                return;
+            }
+            outboxRepository.save(event);
         }
     }
 }

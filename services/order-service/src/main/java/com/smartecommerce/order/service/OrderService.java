@@ -9,6 +9,8 @@ import com.smartecommerce.contracts.events.OrderPlaced;
 import com.smartecommerce.contracts.events.OrderStatusChanged;
 import com.smartecommerce.contracts.events.PaymentRefunded;
 import com.smartecommerce.contracts.events.PaymentSucceeded;
+import com.smartecommerce.contracts.events.StockReservationFailed;
+import com.smartecommerce.contracts.events.StockReleaseCompleted;
 import com.smartecommerce.order.model.OrderModels.CartItem;
 import com.smartecommerce.order.model.OrderModels.Item;
 import com.smartecommerce.order.model.OrderModels.Order;
@@ -22,6 +24,7 @@ import com.smartecommerce.order.product.ProductQuote;
 import com.smartecommerce.order.repository.OrderRepository;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.Duration;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,9 +34,12 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @Service
 public class OrderService {
+    private static final Logger log = LoggerFactory.getLogger(OrderService.class);
     private static final BigDecimal MAX_MONEY = new BigDecimal("99999999999999999.99");
     private final OrderRepository repository;
     private final ProductCatalogClient products;
@@ -90,7 +96,7 @@ public class OrderService {
         List<Item> items = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO.setScale(2);
         for (CartItem entry : cart) {
-            ProductQuote product = products.getActiveProduct(entry.productId());
+            ProductQuote product = products.getActiveProduct(entry.productId(), correlationId);
             if (product.name().length() > 255 || product.sellerId().length() > 36) {
                 throw new IllegalArgumentException("Product data exceeds order limits");
             }
@@ -102,6 +108,7 @@ public class OrderService {
         Order order = new Order(UUID.randomUUID().toString(), customer, Status.PENDING,
                 total, false, null, BigDecimal.ZERO.setScale(2), Instant.now(), List.copyOf(items));
         repository.insertOrder(order);
+        repository.setCorrelation(order.id(), correlationId);
         var eventItems = items.stream().map(i -> new com.smartecommerce.contracts.events.OrderItem(
                 i.productId(), i.quantity())).toList();
         event(order.id(), EventTypes.ORDER_PLACED, correlationId,
@@ -131,6 +138,19 @@ public class OrderService {
         Order order = owned(customer, id, true);
         transition(order, Status.CANCELLED, correlation(correlation));
         return repository.find(id, false).orElseThrow();
+    }
+
+    @Transactional
+    public void cancelExpired(Duration timeout) {
+        if (timeout == null || timeout.isZero() || timeout.isNegative()) {
+            throw new IllegalArgumentException("Invalid order timeout");
+        }
+        for (OrderRepository.ExpiredOrder expired : repository.lockExpiredPending(Instant.now().minus(timeout), 50)) {
+            UUID correlation = correlation(expired.correlationId());
+            repository.status(expired.id(), Status.CANCELLED);
+            event(expired.id(), EventTypes.ORDER_CANCELLED, correlation,
+                    new OrderCancelled(expired.id(), "ORDER_TIMEOUT"));
+        }
     }
 
     @Transactional
@@ -183,6 +203,46 @@ public class OrderService {
         }
         repository.markPaid(order.id(), payment.paymentId());
         if (order.status() == Status.PENDING) transition(order, Status.CONFIRMED, event.correlationId());
+    }
+
+    @Transactional
+    public void stockReservationFailed(EventEnvelope<StockReservationFailed> event) {
+        validateEnvelope(event, EventTypes.STOCK_RESERVATION_FAILED);
+        StockReservationFailed failure = event.payload();
+        if (failure == null || failure.orderId() == null || failure.orderId().isBlank()) {
+            throw new IllegalArgumentException("Invalid stock reservation failure");
+        }
+        Order order = repository.find(failure.orderId(), true).orElseThrow(() ->
+                new IllegalStateException("Reservation failure refers to unknown order"));
+        if (!repository.markEvent(event.eventId().toString(), event.eventType())) return;
+        if (order.status() == Status.CANCELLED) return;
+        if (order.status() != Status.PENDING || order.paid()) {
+            throw new IllegalStateException("Reservation failure conflicts with order state");
+        }
+        repository.status(order.id(), Status.CANCELLED);
+        event(order.id(), EventTypes.ORDER_CANCELLED, event.correlationId(),
+                new OrderCancelled(order.id(), "STOCK_RESERVATION_FAILED"));
+    }
+
+    @Transactional
+    public void stockReleaseCompleted(EventEnvelope<StockReleaseCompleted> event) {
+        validateEnvelope(event, EventTypes.STOCK_RELEASE_COMPLETED);
+        StockReleaseCompleted completed = event.payload();
+        if (completed == null || completed.orderId() == null || completed.orderId().isBlank()
+                || completed.reason() == null) {
+            throw new IllegalArgumentException("Invalid stock release completion");
+        }
+        if (!"PAYMENT_FAILED".equals(completed.reason())) return;
+        Order order = repository.find(completed.orderId(), true).orElseThrow(() ->
+                new IllegalStateException("Stock release refers to unknown order"));
+        if (!repository.markEvent(event.eventId().toString(), event.eventType())) return;
+        if (order.status() == Status.CANCELLED) return;
+        if (order.status() != Status.PENDING && order.status() != Status.CONFIRMED) {
+            throw new IllegalStateException("Payment failure conflicts with order state");
+        }
+        repository.status(order.id(), Status.CANCELLED);
+        event(order.id(), EventTypes.ORDER_CANCELLED, event.correlationId(),
+                new OrderCancelled(order.id(), "PAYMENT_FAILED"));
     }
 
     @Transactional
@@ -242,6 +302,7 @@ public class OrderService {
     }
 
     private void event(String aggregate, String type, UUID correlation, Object payload) {
+        log.info("Recording order event {} correlationId={}", type, correlation);
         UUID id = UUID.randomUUID();
         EventEnvelope<Object> envelope = new EventEnvelope<>(id, type, Instant.now(), correlation, 1, payload);
         repository.outbox(id.toString(), aggregate, type, TopicConstants.ORDERS_TOPIC,
