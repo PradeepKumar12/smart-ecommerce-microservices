@@ -115,7 +115,8 @@ public class AuthService {
         UserEntity user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new BadCredentialsException(
                         "Invalid email or password"));
-        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())
+                || user.getAccountStatus() != AccountStatus.ACTIVE) {
             throw new BadCredentialsException("Invalid email or password");
         }
         String token = jwtService.generateToken(user.getId(), user.getRole());

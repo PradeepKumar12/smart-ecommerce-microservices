@@ -1,9 +1,16 @@
 target/
 node_modules/
 dist/
+frontend/coverage/
 .env
 .env.*
 !.env.example
+deploy/aws/terraform/.terraform/
+deploy/aws/terraform/*.tfstate
+deploy/aws/terraform/*.tfstate.*
+deploy/aws/terraform/*.tfvars
+deploy/aws/terraform/crash.log
+deploy/k8s/secrets.env
 *.log
 .idea/
 .vscode/

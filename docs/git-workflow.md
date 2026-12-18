@@ -91,18 +91,26 @@ Agar bypass list khali aaye to haath se add karo.
 
 ## 4. CI/CD
 
-**CI** (`ci.yml`): `development`/`master` ke PR aur development + working branches ke push par.
-Backend `mvn clean verify`; frontend `npm ci`, lint, test, build. Jo folder abhi nahi bana wo skip hota hai.
-Committed `.env` file mili to fail. Frontend mein `lint` aur `test` scripts hone chahiye.
+**CI** (`ci.yml`): PRs into `development`/`master` and pushes to `development` plus working branches.
+Backend runs `mvn -B --no-transfer-progress clean verify`; frontend runs `npm ci`, lint, tests and build.
+Missing application folders are skipped. Committed `.env` or `secrets.env` files fail the `detect` job. Keep the final
+required status-check job named exactly `ci-success`; branch rulesets depend on that name.
 
-**CD** (`cd.yml`): `master` par push hone par pehle CI, phir `production` approval, phir Docker images
-`ghcr.io` par push. Kisi cloud par deploy nahi hota. Dockerfile na ho to publish skip hota hai.
-Expected paths (Phase 13): `services/<name>/Dockerfile` (build context = repo root), `frontend/Dockerfile`
-(context = `frontend/`).
+**CD** (`cd.yml`): only a push to `master` triggers publishing. The workflow calls CI first, then waits for
+approval from the protected `production` environment, then builds all service/frontend Dockerfiles and
+pushes SHA and `latest` tags to `ghcr.io`. It does not deploy to AWS or any cloud. Configure the
+`production` environment with required reviewers and restrict deployment branches to `master`.
+Expected paths: `services/<name>/Dockerfile` (build context = repo root), `frontend/Dockerfile`
+(context = `frontend/`). The package permission is granted only to the publish job.
 
-**Free limits** (change ho sakti hain, khud verify karo): public repo mein standard runners free hain.
-Private repo mein GitHub Free par 2,000 minutes/month aur 500 MB artifact/package storage.
-Source: https://docs.github.com/en/billing/concepts/product-billing/github-actions
+**Current GitHub Free allowances** (verify before use; they change): standard hosted runners are free for
+public repositories. For private repositories, GitHub Free includes USD $12/month of Actions compute
+usage (a monetary allowance, not a fixed number of minutes) and 500 MB storage shared between Actions
+artifacts and GitHub Packages for non-container packages, plus 1 GB monthly package data transfer.
+GitHub currently states that Container registry image storage and bandwidth are free; verify the policy
+before relying on it. Additional Actions or Packages usage may be billed. See [included usage](https://docs.github.com/billing/reference/product-usage-included),
+[Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) and
+[Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages).
 
 ## 5. Test karo (agent / non-admin account se)
 

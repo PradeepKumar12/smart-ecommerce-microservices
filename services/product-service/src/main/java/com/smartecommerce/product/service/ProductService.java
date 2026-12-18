@@ -10,6 +10,8 @@ import com.smartecommerce.product.api.ProductResponse;
 import com.smartecommerce.product.domain.ProductEntity;
 import com.smartecommerce.product.domain.ProductRepository;
 import com.smartecommerce.product.domain.ProductStatus;
+import com.smartecommerce.product.domain.SellerAccountState;
+import com.smartecommerce.product.domain.SellerAccountStateRepository;
 import com.smartecommerce.product.outbox.OutboxEntity;
 import com.smartecommerce.product.outbox.OutboxRepository;
 import jakarta.persistence.criteria.Predicate;
@@ -41,13 +43,16 @@ public class ProductService {
     private final ProductRepository productRepository;
     private final OutboxRepository outboxRepository;
     private final JsonMapper jsonMapper;
+    private final SellerAccountStateRepository sellerStates;
 
     public ProductService(ProductRepository productRepository,
                           OutboxRepository outboxRepository,
-                          JsonMapper jsonMapper) {
+                          JsonMapper jsonMapper,
+                          SellerAccountStateRepository sellerStates) {
         this.productRepository = productRepository;
         this.outboxRepository = outboxRepository;
         this.jsonMapper = jsonMapper;
+        this.sellerStates = sellerStates;
     }
 
     @Transactional(readOnly = true)
@@ -58,6 +63,12 @@ public class ProductService {
         Specification<ProductEntity> specification = (root, query, builder) -> {
             List<Predicate> predicates = new ArrayList<>();
             predicates.add(builder.equal(root.get("status"), ProductStatus.ACTIVE));
+            var inactive = query.subquery(String.class);
+            var seller = inactive.from(SellerAccountState.class);
+            inactive.select(seller.get("sellerId")).where(
+                    builder.equal(seller.get("sellerId"), root.get("sellerId")),
+                    builder.notEqual(seller.get("status"), "ACTIVE"));
+            predicates.add(builder.not(builder.exists(inactive)));
             if (name != null && !name.isBlank()) {
                 predicates.add(builder.like(builder.lower(root.get("name")),
                         "%" + name.trim().toLowerCase() + "%"));
@@ -78,7 +89,9 @@ public class ProductService {
     public ProductResponse getPublic(String id) {
         ProductEntity product = productRepository.findById(id)
                 .orElseThrow(() -> new ProductNotFoundException("Product not found"));
-        if (product.getStatus() != ProductStatus.ACTIVE) {
+        if (product.getStatus() != ProductStatus.ACTIVE
+                || sellerStates.findById(product.getSellerId())
+                        .map(state -> !"ACTIVE".equals(state.getStatus())).orElse(false)) {
             throw new ProductNotFoundException("Product not found");
         }
         return toResponse(product);

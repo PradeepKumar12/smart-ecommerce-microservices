@@ -4,7 +4,14 @@ server:
 gateway:
   auth-service-url: ${AUTH_SERVICE_URL:http://localhost:8081}
   product-service-url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
+  inventory-service-url: ${INVENTORY_SERVICE_URL:http://localhost:8083}
+  order-service-url: ${ORDER_SERVICE_URL:http://localhost:8084}
+  payment-service-url: ${PAYMENT_SERVICE_URL:http://localhost:8085}
+  notification-service-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8086}
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
+  login-rate-limit:
+    max-attempts: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:10}
+    window-seconds: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:60}
 
 jwt:
   secret: ${JWT_SECRET:}
@@ -19,6 +26,10 @@ spring:
               uri: ${gateway.auth-service-url}
               predicates:
                 - Path=/api/auth/**
+            - id: admin-users
+              uri: ${gateway.auth-service-url}
+              predicates:
+                - Path=/api/admin/users,/api/admin/users/**
             - id: products
               uri: ${gateway.product-service-url}
               predicates:
@@ -31,13 +42,79 @@ spring:
               uri: ${gateway.product-service-url}
               predicates:
                 - Path=/api/admin/products/**
+            - id: inventory
+              uri: ${gateway.inventory-service-url}
+              predicates:
+                - Path=/api/seller/stock/**,/api/seller/stock,/api/admin/stock/**,/api/admin/stock,/api/admin/inventory
+            - id: orders
+              uri: ${gateway.order-service-url}
+              predicates:
+                - Path=/api/cart,/api/cart/**,/api/orders,/api/orders/**,/api/seller/sales,/api/seller/sales/**,/api/seller/orders,/api/seller/orders/**,/api/seller/dashboard,/api/admin/orders,/api/admin/orders/**,/api/admin/sales
+            - id: payments
+              uri: ${gateway.payment-service-url}
+              predicates:
+                - Path=/api/payments/**,/api/admin/payments,/api/admin/payments/**
+            - id: notifications
+              uri: ${gateway.notification-service-url}
+              predicates:
+                - Path=/api/admin/notifications,/api/admin/notifications/**
 
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,metrics
   endpoint:
     health:
       probes:
         enabled: true
+      show-details: never
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+---
+spring:
+  config:
+    activate:
+      on-profile: test
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+gateway:
+  auth-service-url: ${AUTH_SERVICE_URL}
+  product-service-url: ${PRODUCT_SERVICE_URL}
+  inventory-service-url: ${INVENTORY_SERVICE_URL}
+  order-service-url: ${ORDER_SERVICE_URL}
+  payment-service-url: ${PAYMENT_SERVICE_URL}
+  notification-service-url: ${NOTIFICATION_SERVICE_URL}
+  allowed-origins: ${CORS_ALLOWED_ORIGINS}
+jwt:
+  secret: ${JWT_SECRET}
+logging:
+  structured:
+    format:
+      console: ecs

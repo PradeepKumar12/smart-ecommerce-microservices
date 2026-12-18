@@ -127,7 +127,7 @@ smart-ecommerce-microservices/
   deploy/
     docker/
     k8s/
-    aws/            (documentation and Terraform files only, never applied)
+    aws/ (documentation and Terraform files only, never applied)
   database/practice-queries/
   docs/
     requirements.md, architecture.md, api-documentation.md,
@@ -437,7 +437,9 @@ feature/* (from development) --PR--> development --PR--> master
 1. Check git status and the current branch. Confirm it is NOT master or development.
 2. Run the relevant build and tests.
 3. Stage only files belonging to the task (never `git add .` blindly). Check no secrets are staged.
-4. Commit and push the working branch after completing available checks.If required checks fail or cannot run, document the failure in the commit message and phase report.Create only a Draft PR in that case.
+4. Commit and push the working branch after completing available checks.
+   If required checks fail or cannot run, document the failure in the commit message and phase report.
+   Create only a Draft PR in that case.
 5. A pull request into development may be opened without approval. It must not be merged.
 
 Force push, rebase of pushed commits, tags and branch deletion still require explicit approval.

@@ -1,5 +1,20 @@
 # Auth-User Practice Queries
 
+## Find inactive sellers
+
+Problem: List seller accounts that are disabled or suspended.
+
+```sql
+SELECT id, account_status, status_revision
+FROM auth_user_db.users
+WHERE role = 'ROLE_SELLER' AND account_status IN ('DISABLED', 'SUSPENDED')
+ORDER BY id;
+```
+
+Explanation: Uses only the auth-owned account state and avoids password hashes.
+
+Expected Output: Zero or more seller IDs with their current status and revision.
+
 ## Problem 1: Find active sellers
 
 Query:

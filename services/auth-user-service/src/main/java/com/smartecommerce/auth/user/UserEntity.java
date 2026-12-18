@@ -4,6 +4,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 
 import java.time.Instant;
 
@@ -26,6 +28,13 @@ public class UserEntity {
 
     @Column(name = "store_name", length = 150)
     private String storeName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_status", nullable = false, length = 20)
+    private AccountStatus accountStatus = AccountStatus.ACTIVE;
+
+    @Column(name = "status_revision", nullable = false)
+    private long statusRevision;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -64,5 +73,20 @@ public class UserEntity {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public AccountStatus getAccountStatus() {
+        return accountStatus;
+    }
+
+    public long getStatusRevision() {
+        return statusRevision;
+    }
+
+    public void changeStatus(AccountStatus status) {
+        if (accountStatus != status) {
+            accountStatus = status;
+            statusRevision++;
+        }
     }
 }
