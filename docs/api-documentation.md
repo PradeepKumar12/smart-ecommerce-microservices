@@ -155,3 +155,11 @@ Simulation is deterministic and local: keys beginning with
 `PAYMENT_SIMULATION_FAIL_KEY_PREFIX` (default `fail-`) fail with reason
 `SIMULATION_RULE_MATCHED`; set the prefix to an empty value to disable forced
 failures. This is a test-only simulation, not a payment provider.
+## Notification Service
+
+`GET /api/admin/notifications?page=0&size=20` requires an admin JWT via the
+gateway and returns `content`, `page`, `size`, `totalElements`, and `totalPages`.
+Each entry contains `id`, `type`, `recipient`, `subject`, `body`, `relatedId`,
+and `createdAt`. Recipient is a customer ID, not an email address. Results are
+newest first; page is non-negative and size is 1–100. The internal service must
+not be exposed publicly; it trusts the gateway's `X-User-Role` header.

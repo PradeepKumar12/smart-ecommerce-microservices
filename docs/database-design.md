@@ -79,3 +79,11 @@ The payment service owns `payment_db`. Its Flyway migration creates:
 Payment operations lock the local order snapshot before checking ownership,
 stock readiness, and payment state. The order's amount is `DECIMAL(19,2)`;
 there are no cross-service foreign keys or database reads.
+## Notification Service
+
+`notification_db` is owned by notification-service. `order_recipients` maps
+order IDs to customer IDs from order events; no cross-service database reads
+occur. `processed_events` and `notifications` are written in one transaction
+with a unique event ID so redelivery cannot create duplicate notifications.
+The notification index supports newest-first admin pagination and recipient
+lookups. Message bodies are fixed templates and do not copy event payloads.

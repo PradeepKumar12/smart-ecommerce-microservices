@@ -62,12 +62,31 @@ implemented in this phase.
 | StockReserved | 1 | ecommerce.inventory | inventory-service | order-service, payment-service | orderId, productId, quantity |
 | StockReservationFailed | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, requestedQuantity, reason |
 | StockReleased | 1 | ecommerce.inventory | inventory-service | order-service | orderId, productId, quantity, reason |
-| OrderPlaced | 1 | ecommerce.orders | order-service | inventory-service, payment-service | orderId, customerId, totalAmount, items |
+| OrderPlaced | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, customerId, totalAmount, items |
 | OrderConfirmed | 1 | ecommerce.orders | order-service | notification-service | orderId, customerId |
 | OrderCancelled | 1 | ecommerce.orders | order-service | inventory-service, payment-service, notification-service | orderId, reason |
 | PaymentSucceeded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount |
-| PaymentFailed | 1 | ecommerce.payments | payment-service | inventory-service, notification-service | paymentId, orderId, amount, reason |
+| PaymentFailed | 1 | ecommerce.payments | payment-service | inventory-service | paymentId, orderId, amount, reason |
 | PaymentRefunded | 1 | ecommerce.payments | payment-service | order-service, notification-service | paymentId, orderId, amount, reason |
+| OrderStatusChanged | 1 | ecommerce.orders | order-service | notification-service | orderId, customerId, status |
+
+## Phase 8 Implementation
+
+Notification-service consumes `OrderPlaced`, `OrderConfirmed`, `OrderCancelled`,
+`OrderStatusChanged` (`SHIPPED`/`DELIVERED`), `PaymentSucceeded`, and
+`PaymentRefunded`. The order service publishes the new `OrderStatusChanged`
+event via its existing outbox; existing event payloads remain unchanged.
+Recipients are customer IDs projected from order events. Fixed templates never
+copy event payloads into message bodies; no email is sent.
+
+Kafka retries a failed notification event three times at one-second intervals by
+default (`NOTIFICATION_RETRY_ATTEMPTS` and `NOTIFICATION_RETRY_INTERVAL_MS`).
+After retries, it is published to `<source-topic>.notification-dlt`; if that
+publication fails the offset is not deliberately recovered. An order/payment
+event arriving before its recipient projection can therefore reach the DLT:
+restore the missing order projection and replay the original event, preserving
+its event ID. The DLT contains original event data and must be access-controlled;
+provision source and DLT topics and monitor their lag and failures.
 
 ## Phase 7 Implementation
 

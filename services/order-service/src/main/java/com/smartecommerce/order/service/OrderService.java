@@ -6,6 +6,7 @@ import com.smartecommerce.contracts.TopicConstants;
 import com.smartecommerce.contracts.events.OrderCancelled;
 import com.smartecommerce.contracts.events.OrderConfirmed;
 import com.smartecommerce.contracts.events.OrderPlaced;
+import com.smartecommerce.contracts.events.OrderStatusChanged;
 import com.smartecommerce.contracts.events.PaymentRefunded;
 import com.smartecommerce.contracts.events.PaymentSucceeded;
 import com.smartecommerce.order.model.OrderModels.CartItem;
@@ -156,6 +157,9 @@ public class OrderService {
         } else if (target == Status.CONFIRMED) {
             event(order.id(), EventTypes.ORDER_CONFIRMED, correlationId,
                     new OrderConfirmed(order.id(), order.customerId()));
+        } else {
+            event(order.id(), EventTypes.ORDER_STATUS_CHANGED, correlationId,
+                    new OrderStatusChanged(order.id(), order.customerId(), target.name()));
         }
     }
 

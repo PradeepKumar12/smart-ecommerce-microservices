@@ -7,6 +7,7 @@ gateway:
   inventory-service-url: ${INVENTORY_SERVICE_URL:http://localhost:8083}
   order-service-url: ${ORDER_SERVICE_URL:http://localhost:8084}
   payment-service-url: ${PAYMENT_SERVICE_URL:http://localhost:8085}
+  notification-service-url: ${NOTIFICATION_SERVICE_URL:http://localhost:8086}
   allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173}
 
 jwt:
@@ -46,6 +47,10 @@ spring:
               uri: ${gateway.payment-service-url}
               predicates:
                 - Path=/api/payments/**,/api/admin/payments/**
+            - id: notifications
+              uri: ${gateway.notification-service-url}
+              predicates:
+                - Path=/api/admin/notifications,/api/admin/notifications/**
 
 management:
   endpoints:

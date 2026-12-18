@@ -32,3 +32,8 @@
   payment?
 - How does the transactional outbox avoid recording a payment result without
   its corresponding Kafka event?
+## Notification Service
+
+1. Why should processed event IDs and notification records share a transaction?
+2. How can events from two Kafka topics arrive out of order, and how should a
+   dead-letter message be replayed?

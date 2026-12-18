@@ -10,6 +10,7 @@ public final class EventTypes {
     public static final String ORDER_PLACED = "OrderPlaced";
     public static final String ORDER_CONFIRMED = "OrderConfirmed";
     public static final String ORDER_CANCELLED = "OrderCancelled";
+    public static final String ORDER_STATUS_CHANGED = "OrderStatusChanged";
     public static final String PAYMENT_SUCCEEDED = "PaymentSucceeded";
     public static final String PAYMENT_FAILED = "PaymentFailed";
     public static final String PAYMENT_REFUNDED = "PaymentRefunded";

@@ -2,6 +2,22 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 8: Notification Service
+
+The notification service consumes order and payment events and stores simulated
+emails in `notification_db`; it never sends email. A recipient is the customer
+ID from order events, not an email address. Admins can list notifications through
+the gateway. Event IDs are deduplicated transactionally. Failed messages are
+retried and then sent to a notification-specific dead-letter topic.
+
+Set `NOTIFICATION_DB_USERNAME`, `NOTIFICATION_DB_PASSWORD` and
+`KAFKA_BOOTSTRAP_SERVERS` before running the service. Fresh Compose MySQL volumes
+create `notification_db`; create it separately for an existing volume. Internal
+service ports must remain private because the gateway supplies trusted role headers.
+See [notification API](docs/api-documentation.md#notification-service) and
+[event catalog](docs/event-catalog.md#phase-8-implementation) for retry and
+dead-letter handling.
+
 ## Phase 7: Simulated Payment Service
 
 The payment service owns `payment_db`, consumes `OrderPlaced` and
