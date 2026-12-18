@@ -67,8 +67,8 @@ export const api = {
     dashboard: () => get<Dashboard>('/api/seller/dashboard'),
     sales: () => get<Sales>('/api/seller/sales'),
     orders: (page: number) => get<Page<SellerOrder>>('/api/seller/orders', { page }),
-    stock: () => get<Stock[]>('/api/seller/stock'),
-    lowStock: () => get<Stock[]>('/api/seller/stock/low'),
+    stock: (page: number) => get<Page<Stock>>('/api/seller/stock', { page }),
+    lowStock: (page: number) => get<Page<Stock>>('/api/seller/stock/low', { page }),
     setStock: (productId: string, availableQuantity: number) => put<Stock>(`/api/seller/stock/${id(productId)}`, { availableQuantity }),
   },
   admin: {

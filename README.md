@@ -2,6 +2,16 @@
 
 Free-tools-only Java 21 / Spring Boot multi-vendor e-commerce platform.
 
+## Phase 16: Security, Performance and Code Quality
+
+The gateway now applies per-client login throttling, explicit security headers
+and fail-fast CORS origin validation. Inventory list endpoints are paginated,
+and seller stock queries have supporting Flyway indexes. Customer, seller and
+admin frontend areas are lazy-loaded. See the [security review](docs/security-review.md),
+[performance report](docs/performance-report.md) and
+[code quality report](docs/code-quality-report.md) for measured results and
+remaining environment limitations.
+
 ## Phase 15: AWS-Ready Docs and CI/CD
 
 See [AWS deployment guidance](docs/aws-deployment-guide.md) for a cost-aware

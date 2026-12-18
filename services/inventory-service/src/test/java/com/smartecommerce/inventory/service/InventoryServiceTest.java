@@ -15,6 +15,9 @@ import com.smartecommerce.inventory.domain.InventoryOrderStateRepository;
 import com.smartecommerce.inventory.outbox.OutboxRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -92,6 +95,21 @@ class InventoryServiceTest {
         assertThrows(ForbiddenException.class, () -> inventoryService.monitor("ROLE_SELLER", null, null, 0, 20));
         assertThrows(IllegalArgumentException.class, () -> inventoryService.monitor("ROLE_ADMIN", null, -1, 0, 20));
         assertThrows(IllegalArgumentException.class, () -> inventoryService.monitor("ROLE_ADMIN", null, null, 0, 101));
+    }
+
+    @Test
+    void sellerStockUsesOnePagedRepositoryReadAndValidatesPagination() {
+        var pageable = PageRequest.of(0, 20, Sort.by("productId"));
+        when(stockRepository.findBySellerId("seller-1", pageable))
+                .thenReturn(new PageImpl<>(List.of(new StockEntity("product-1", "seller-1")), pageable, 1));
+
+        var result = inventoryService.listOwnStock("seller-1", "ROLE_SELLER", 0, 20);
+
+        assertEquals(1, result.totalElements());
+        assertEquals(1, result.content().size());
+        verify(stockRepository).findBySellerId("seller-1", pageable);
+        assertThrows(IllegalArgumentException.class,
+                () -> inventoryService.listOwnStock("seller-1", "ROLE_SELLER", 0, 101));
     }
 
     @Test

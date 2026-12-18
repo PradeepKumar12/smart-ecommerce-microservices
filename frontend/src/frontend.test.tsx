@@ -127,8 +127,8 @@ describe('simulated payment', () => {
 })
 it('updates seller stock through the inventory API', async () => {
   const user = userEvent.setup()
-  vi.spyOn(api.seller, 'stock').mockResolvedValue([{ productId: 'p1', sellerId: 's1', availableQuantity: 3, version: 1 }])
-  vi.spyOn(api.seller, 'lowStock').mockResolvedValue([])
+  vi.spyOn(api.seller, 'stock').mockResolvedValue({ content: [{ productId: 'p1', sellerId: 's1', availableQuantity: 3, version: 1 }], page: 0, size: 20, totalElements: 1, totalPages: 1 })
+  vi.spyOn(api.seller, 'lowStock').mockResolvedValue({ content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 })
   const update = vi.spyOn(api.seller, 'setStock').mockResolvedValue({ productId: 'p1', sellerId: 's1', availableQuantity: 5, version: 2 })
   render(<SellerInventory />)
   const quantity = await screen.findByLabelText('p1 available')

@@ -8,9 +8,11 @@ export function SellerDashboard() {
   const load = useCallback(() => api.seller.dashboard(), [])
   const dashboard = useResource(load)
   return <section><h1>Seller dashboard</h1><State loading={dashboard.loading} error={dashboard.error}>{dashboard.data && <>
-    <p>Products with stock records: {dashboard.data.stock.length} | Low-stock alerts: {dashboard.data.lowStock.length}</p>
+    <p>Products with stock records: {dashboard.data.stock.totalElements} | Low-stock alerts: {dashboard.data.lowStock.totalElements}</p>
     <h2>Sales</h2><SalesReport sales={dashboard.data.sales} />
-    <h2>Low stock</h2><StockList stock={dashboard.data.lowStock} />
+    <h2>Low stock</h2><StockList stock={dashboard.data.lowStock.content} />
+    {dashboard.data.lowStock.totalElements > dashboard.data.lowStock.content.length
+      && <p>Showing the first {dashboard.data.lowStock.content.length} of {dashboard.data.lowStock.totalElements} low-stock records.</p>}
   </>}</State></section>
 }
 
@@ -65,10 +67,14 @@ function StockList({ stock }: { stock: Stock[] }) {
   return stock.length ? <ul>{stock.map(row => <li key={row.productId}>{row.productId}: {row.availableQuantity} available</li>)}</ul> : <p>No stock records.</p>
 }
 export function SellerInventory() {
+  const [stockPage, setStockPage] = useState(0)
+  const [lowStockPage, setLowStockPage] = useState(0)
   const load = useCallback(async () => {
-    const [stock, low] = await Promise.all([api.seller.stock(), api.seller.lowStock()])
+    const [stock, low] = await Promise.all([
+      api.seller.stock(stockPage), api.seller.lowStock(lowStockPage),
+    ])
     return { stock, low }
-  }, [])
+  }, [stockPage, lowStockPage])
   const data = useResource(load)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -79,12 +85,19 @@ export function SellerInventory() {
     catch (reason) { setError(errorMessage(reason)) } finally { setBusy(false) }
   }
   return <section><h1>Inventory</h1><State loading={data.loading} error={data.error}>{data.data && <>
-    <h2>Low-stock alerts</h2><StockList stock={data.data.low} />
-    <h2>Stock</h2>{data.data.stock.length === 0 && <p>No stock records yet.</p>}
-    {data.data.stock.map(row => <form key={row.productId} onSubmit={event => void update(event, row.productId)}>
-      <label>{row.productId} available <input name="quantity" type="number" min={0} required defaultValue={row.availableQuantity} /></label>
-      <button disabled={busy}>Update stock</button>
-    </form>)}
+    <h2>Low-stock alerts</h2>{data.data.low.content.length === 0 ? <p>No low-stock records.</p>
+      : <Table page={data.data.low} onPage={setLowStockPage} columns={[
+        { title: 'Product', render: row => row.productId },
+        { title: 'Available', render: row => row.availableQuantity },
+      ]} />}
+    <h2>Stock</h2>{data.data.stock.content.length === 0 ? <p>No stock records yet.</p>
+      : <Table page={data.data.stock} onPage={setStockPage} columns={[
+        { title: 'Product', render: row => row.productId },
+        { title: 'Available', render: row => <form onSubmit={event => void update(event, row.productId)}>
+          <label>{row.productId} available <input name="quantity" type="number" min={0} required defaultValue={row.availableQuantity} /></label>
+          <button disabled={busy}>Update stock</button>
+        </form> },
+      ]} />}
   </>}</State>{error && <p role="alert">{error}</p>}</section>
 }
 export function SellerOrders() {

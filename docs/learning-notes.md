@@ -1,5 +1,17 @@
 # Learning Notes
 
+## Phase 16
+
+- Public login throttling belongs at the gateway boundary; when a proxy is
+  present, only trust forwarding data from a private peer and apply distributed
+  limits at the edge when scaling gateway replicas.
+- Credentialed CORS must use explicit origins; reject wildcard configuration
+  before requests arrive.
+- Pagination needs database-side filtering and matching indexes; filtering a
+  seller's full stock list in Java grows memory and query cost with inventory.
+- Lazy-loading role areas reduces the initial browser entry bundle, while
+  database and load-test measurements still require a runtime environment.
+
 ## Phase 12
 
 - Service-level Testcontainers tests validate databases and event consumers;

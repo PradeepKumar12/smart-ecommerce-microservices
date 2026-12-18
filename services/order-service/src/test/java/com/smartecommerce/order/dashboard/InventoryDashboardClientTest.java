@@ -20,14 +20,17 @@ class InventoryDashboardClientTest {
         when(http.<String>send(any(), any())).thenReturn(response);
         when(response.statusCode()).thenReturn(200);
         when(response.body()).thenReturn(
-                "[{\"productId\":\"p\",\"sellerId\":\"seller\",\"availableQuantity\":3,\"version\":1}]",
-                "[{\"productId\":\"p\",\"sellerId\":\"other\",\"availableQuantity\":3,\"version\":1}]");
+                "{\"content\":[{\"productId\":\"p\",\"sellerId\":\"seller\",\"availableQuantity\":3,\"version\":1}],"
+                        + "\"page\":0,\"size\":100,\"totalElements\":1,\"totalPages\":1}",
+                "{\"content\":[{\"productId\":\"p\",\"sellerId\":\"other\",\"availableQuantity\":3,\"version\":1}],"
+                        + "\"page\":0,\"size\":100,\"totalElements\":1,\"totalPages\":1}");
         var client = new InventoryDashboardClient(URI.create("http://localhost:8080"),
                 JsonMapper.builder().build(), http);
-        assertEquals(1, client.stock("seller", "Bearer token", true).size());
+        assertEquals(1, client.stock("seller", "Bearer token", true).content().size());
         ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
         verify(http).send(request.capture(), any());
         assertEquals("/api/seller/stock/low", request.getValue().uri().getPath());
+        assertEquals("page=0&size=100", request.getValue().uri().getQuery());
         assertEquals("Bearer token", request.getValue().headers().firstValue("Authorization").orElseThrow());
         assertThrows(InventoryLookupException.class, () -> client.stock("seller", "Bearer token", false));
     }

@@ -41,6 +41,8 @@ atomic. The service never joins or reads product, auth or order service tables.
 `inventory_order_state` serializes reservations and release intent per order,
 preventing late reservations after release. Inventory outbox events created by
 the saga use per-order sequences to preserve publication order.
+`V3__inventory_pagination_indexes` adds seller/product and seller/quantity/
+product indexes for the paged seller stock and low-stock queries.
 
 ## Order Service
 

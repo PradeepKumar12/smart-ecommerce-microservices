@@ -1,6 +1,8 @@
 package com.smartecommerce.inventory.domain;
 
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
@@ -18,7 +20,9 @@ public interface StockRepository extends JpaRepository<StockEntity, String>, Jpa
     @Query("select s from StockEntity s where s.productId = :productId")
     Optional<StockEntity> findByProductIdForUpdate(@Param("productId") String productId);
 
-    List<StockEntity> findBySellerId(String sellerId);
+    Page<StockEntity> findBySellerId(String sellerId, Pageable pageable);
+    Page<StockEntity> findBySellerIdAndAvailableQuantityLessThanEqual(
+            String sellerId, int threshold, Pageable pageable);
     List<StockEntity> findAllByAvailableQuantityLessThanEqual(int threshold);
 
     @Modifying

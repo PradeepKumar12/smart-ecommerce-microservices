@@ -1,5 +1,12 @@
 # Interview Questions
 
+## Phase 16
+
+1. Why should a credentialed CORS policy reject wildcard origins at startup?
+2. What proxy-trust assumptions affect per-client rate limiting at an API gateway?
+3. How do a composite index and server-side pagination improve a filtered inventory list?
+4. Why should a database connection-pool limit be sized across all service replicas?
+
 ## Phase 12
 
 1. Why should a microservice integration suite include both service-level
